@@ -4,13 +4,28 @@ Plataforma de tests grupales en tiempo real inspirada en Kahoot, construida con 
 
 ## Características principales
 
-- **Dos modos de juego:** **En equipo** (multijugador en tiempo real con **PIN de 6 dígitos** y **QR**) e **Individual** (práctica con repaso de preguntas falladas).
-- **Organización por asignaturas** con reordenamiento **drag & drop**, editor visual, etiquetas por **EAC**, **Importar JSON** y **Mezclador aleatorio** (incluye barajado de opciones A/B/C/D).
+- **Dos modos de juego:** **En equipo** (multijugador en tiempo real con **PIN de 6 dígitos** y **QR**) e **Individual** (práctica con repaso de preguntas falladas y **configuración personalizada**: nº de preguntas, aleatorización de orden y barajado de opciones A/B/C/D).
+- **Organización por asignaturas** con reordenamiento **drag & drop**, editor visual, etiquetas por **EAC / unidad**, **Importar JSON** y **Mezclador aleatorio** (con cantidad personalizada y opción de aleatorizar preguntas y respuestas).
 - **Experiencia tipo Kahoot:** cuenta atrás `3-2-1`, barra de tiempo, efectos de sonido con Web Audio API (fanfarria festiva de victoria), rachas, gráfico de barras y podio escalonado con confeti.
-- **Sistema de amigos (`/amigos`):** añade amigos por **email** o comparte tu **enlace de invitación personalizado por WhatsApp**. Cada nueva amistad suma **`+200 puntos`** a ambos usuarios y muestra el ranking acumulado de puntuación y partidas.
-- **Cuentas seguras y automatización:** registro/login multiusuario (`scrypt` + cookie JWT `HttpOnly`), rate limiting, política de contraseña fuerte, Google OAuth 2.0 opcional y **API Token** para `POST /api/quizzes/import`.
-- **Guía pública (`/guia`), páginas legales (`/privacidad`, `/condiciones`) y modo claro/oscuro** con paleta y logo oficiales.
-- **Extensión de Chrome (`extension/`):** importa JSON en 1 clic y copia el prompt para tu IA con el texto seleccionado.
+- **Puntuación equilibrada y doble ranking:** escala de **50–100 pts por pregunta** (**+5 a +25** por racha). **Ranking Individual** y **Ranking Grupal** separados en `/amigos`.
+- **Dashboard de progreso (`/panel`):** KPIs (puntos Individual/Grupal, precisión media, mejor racha, mejor partida), **gráfica de evolución** filtrable (`Todas` / `Individual` / `Grupal`), **comparativa con amigos** e **histórico de participación**.
+- **Sistema de amigos (`/amigos`):** añade amigos por **email** o comparte tu **enlace de invitación personalizado por WhatsApp**. Cada nueva amistad suma **`+20 puntos`** una única vez por pareja.
+- **Cuentas seguras y automatización:** registro/login multiusuario (`scrypt` + cookie JWT `HttpOnly`), rate limiting, política de contraseña fuerte, **Google OAuth 2.0**, y **API Token** (`cq_...`) para `POST /api/quizzes/import`.
+- **Guía pública (`/guia`), páginas legales (`/privacidad`, `/condiciones`) y modo claro/oscuro** (aplicado también en las pantallas de juego **En equipo** y **Solo**).
+- **Extensión de Chrome v2.0 (`extension/`):** formato **Side Panel** con modo Solo integrado, menú contextual (*usar selección en Prompt IA*), importación JSON, ranking de amigos y tema claro/oscuro.
+
+## Rutas principales
+
+- `/` — Inicio (unirse con PIN)
+- `/guia` — Guía de uso pública y prompt para IA
+- `/entrar` — Login / Registro (email o Google)
+- `/tests` — Gestión de asignaturas, tests, importación JSON y mezclador
+- `/panel` — Dashboard de progreso, evolución, histórico y comparativa con amigos
+- `/amigos` — Invitaciones, Ranking Individual y Ranking Grupal
+- `/practicar/:id` — Modo individual con configuración de partida
+- `/en-vivo/:id` — Modo en equipo (anfitrión)
+- `/jugar?pin=` — Vista del jugador
+- `/privacidad` · `/condiciones` — Documentación legal
 
 ## Cómo ejecutarlo
 
