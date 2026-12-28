@@ -1,20 +1,20 @@
 :root {
-  --bg: #f4f6fb;
-  --bg-hero: linear-gradient(135deg, #1e1b4b 0%, #312e81 48%, #4f46e5 100%);
+  --bg: #f6f7f9;
+  --bg-hero: linear-gradient(135deg, #111111 0%, #191d2b 58%, #2f5bff 100%);
   --surface: #ffffff;
-  --surface-muted: #f8fafc;
-  --text: #0f172a;
+  --surface-muted: #f6f7f9;
+  --text: #111111;
   --text-muted: #64748b;
-  --border: #e2e8f0;
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
+  --border: #e5e7eb;
+  --primary: #2f5bff;
+  --primary-hover: #1e46e6;
   --danger: #dc2626;
   --success: #16a34a;
   --warning: #d97706;
   --radius: 16px;
   --radius-sm: 10px;
-  --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
-  --shadow-lg: 0 24px 60px -18px rgba(15, 23, 42, 0.25);
+  --shadow: 0 10px 30px -14px rgba(17, 17, 17, 0.12);
+  --shadow-lg: 0 24px 60px -18px rgba(17, 17, 17, 0.24);
 }
 
 * {
@@ -134,14 +134,15 @@ textarea {
 .brand-badge {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
-  background: var(--bg-hero);
-  color: #fff;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111111;
+  border: 1px solid var(--border);
   display: grid;
   place-items: center;
   font-weight: 800;
   font-size: 18px;
-  box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.55);
+  box-shadow: 0 2px 8px -2px rgba(17, 17, 17, 0.1);
 }
 
 .brand-text {
@@ -154,7 +155,7 @@ textarea {
 .brand-pill {
   font-size: 11px;
   font-weight: 600;
-  background: #eef2ff;
+  background: #eff3ff;
   color: var(--primary);
   padding: 2px 8px;
   border-radius: 999px;
@@ -219,7 +220,7 @@ textarea {
 .btn-primary {
   background: var(--primary);
   color: #fff;
-  box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.7);
+  box-shadow: 0 6px 18px -6px rgba(47, 91, 255, 0.55);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -426,8 +427,8 @@ textarea {
 }
 
 .subject-item.active {
-  background: #eef2ff;
-  border-color: #c7d2fe;
+  background: #eff3ff;
+  border-color: #c7d6ff;
   color: var(--primary);
   font-weight: 600;
 }
@@ -548,7 +549,7 @@ textarea {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #1e1b4b;
+  background: linear-gradient(160deg, #111111 0%, #161b2e 58%, #1c2a5c 100%);
   color: #fff;
 }
 
@@ -843,8 +844,8 @@ textarea {
   width: 78px;
   height: 78px;
   border-radius: 999px;
-  background: #4f46e5;
-  border: 4px solid rgba(255, 255, 255, 0.35);
+  background: #2f5bff;
+  border: 4px solid rgba(255, 255, 255, 0.3);
   display: grid;
   place-items: center;
   font-family: 'Space Grotesk', sans-serif;

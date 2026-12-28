@@ -1,11 +1,11 @@
 :root {
-  --bg: #f4f6fb;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --text: #0f172a;
+  --text: #111111;
   --muted: #64748b;
-  --border: #e2e8f0;
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
+  --border: #e5e7eb;
+  --primary: #2f5bff;
+  --primary-hover: #1e46e6;
   --success-bg: #dcfce7;
   --success-text: #166534;
   --error-bg: #fef2f2;
@@ -25,7 +25,7 @@ body {
 }
 
 .header {
-  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4f46e5 100%);
+  background: linear-gradient(135deg, #111111 0%, #191d2b 58%, #2f5bff 100%);
   color: #fff;
   padding: 12px 14px;
   display: flex;
