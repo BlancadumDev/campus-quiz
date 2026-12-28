@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Users, Check, X, Trash2, Clock, Link2, Copy, MessageCircle, RefreshCw, Trophy } from 'lucide-react';
+import { UserPlus, Users, Check, X, Trash2, Clock, Link2, Copy, MessageCircle, RefreshCw, Trophy, Share2 } from 'lucide-react';
 import { api } from '../api.js';
 
 const AVATAR_BG = ['#4f46e5', '#0284c7', '#059669', '#d97706', '#db2777', '#7c3aed', '#dc2626'];
@@ -106,6 +106,22 @@ export default function FriendsPage({ user }) {
       setCopiedMessage(true);
       setTimeout(() => setCopiedMessage(false), 1800);
     });
+  };
+
+  const handleNativeShare = async () => {
+    if (!inviteUrl) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'CampusQuiz',
+          text: inviteMessage,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    handleCopyMessage();
   };
 
   const handleRotateLink = async () => {
@@ -219,6 +235,13 @@ export default function FriendsPage({ user }) {
             {inviteMessage}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleNativeShare}
+            >
+              <Share2 size={16} /> Compartir
+            </button>
             <a
               href={whatsappUrl}
               target="_blank"

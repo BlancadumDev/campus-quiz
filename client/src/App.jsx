@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users, Sun, Moon } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users, Sun, Moon, Share2 } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
@@ -76,6 +76,23 @@ export default function App() {
       // ignore storage errors
     }
   }, [theme]);
+
+  const handleShareApp = async () => {
+    const url = window.location.origin;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'CampusQuiz',
+          text: '¡Estudia y compite conmigo en CampusQuiz!',
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    navigator.clipboard?.writeText(url).catch(() => {});
+  };
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
@@ -408,7 +425,24 @@ export default function App() {
           }}
         >
           <span>CampusQuiz</span>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={handleShareApp}
+              style={{
+                border: 'none',
+                background: 'none',
+                color: '#475569',
+                cursor: 'pointer',
+                padding: 0,
+                fontSize: 12.5,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <Share2 size={13} /> Compartir
+            </button>
             <button
               type="button"
               onClick={() => navigate('/guia')}

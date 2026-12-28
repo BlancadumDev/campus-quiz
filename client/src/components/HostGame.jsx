@@ -13,6 +13,7 @@ import {
   VolumeX,
   X,
   Flame,
+  Share2,
 } from 'lucide-react';
 import { getSocket } from '../socket.js';
 import { api } from '../api.js';
@@ -233,6 +234,24 @@ export default function HostGame({ quizId, onExit }) {
     });
   };
 
+  const handleShareUrl = async () => {
+    if (!joinUrl) return;
+    const shareData = {
+      title: `CampusQuiz — ${quiz?.title || 'Partida en vivo'}`,
+      text: `¡Únete a mi partida de CampusQuiz con el PIN ${pin}!`,
+      url: joinUrl,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    handleCopyUrl();
+  };
+
   const handleStart = () => {
     setError('');
     socketRef.current?.emit('host:start_game', { pin }, (res) => {
@@ -324,6 +343,14 @@ export default function HostGame({ quizId, onExit }) {
                 >
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                   {copied ? 'Copiado' : 'Copiar enlace'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleShareUrl}
+                  style={{ padding: '4px 10px' }}
+                >
+                  <Share2 size={14} /> Compartir
                 </button>
               </div>
             </div>
