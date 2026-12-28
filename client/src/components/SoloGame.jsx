@@ -165,9 +165,11 @@ export default function SoloGame({ quiz, onExit }) {
     <div className="game-screen">
       <div className="game-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span className="brand-badge" style={{ width: 34, height: 34, fontSize: 16 }}>
-            Q
-          </span>
+          <img
+            src="/brand/campusquiz-icono-oscuro.svg"
+            alt="CampusQuiz"
+            style={{ width: 34, height: 34, borderRadius: 10, display: 'block', flexShrink: 0 }}
+          />
           <div>
             <div style={{ fontWeight: 700, fontSize: 15 }}>{quiz?.title || 'Práctica individual'}</div>
             <div style={{ fontSize: 12, opacity: 0.72 }}>

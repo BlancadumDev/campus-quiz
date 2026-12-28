@@ -221,7 +221,12 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <button className="brand" onClick={() => navigate('/')}>
-            <span className="brand-badge">Q</span>
+            <img
+              src="/brand/campusquiz-icono-claro.svg"
+              alt="CampusQuiz"
+              className="brand-badge"
+              style={{ objectFit: 'cover', background: 'transparent', padding: 0 }}
+            />
             <span className="brand-text">CampusQuiz</span>
             <span className="brand-pill">BETA</span>
           </button>

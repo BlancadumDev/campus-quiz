@@ -72,12 +72,17 @@ export default function AuthGate({
     <div className="container" style={{ maxWidth: 460, paddingTop: 44, paddingBottom: 48 }}>
       <div className="card" style={{ padding: 28 }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div
-            className="brand-badge"
-            style={{ margin: '0 auto 12px', width: 48, height: 48, fontSize: 22 }}
-          >
-            Q
-          </div>
+          <img
+            src="/brand/campusquiz-icono-claro.svg"
+            alt="CampusQuiz"
+            style={{
+              margin: '0 auto 12px',
+              width: 52,
+              height: 52,
+              borderRadius: 14,
+              display: 'block',
+            }}
+          />
           <h1 style={{ fontSize: 24, marginBottom: 4 }}>
             {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta segura'}
           </h1>
