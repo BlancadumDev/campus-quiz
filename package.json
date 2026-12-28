@@ -1,0 +1,13 @@
+{
+  "name": "campus-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma de quizzes grupales en tiempo real inspirada en Kahoot, lista para escalar a un campus.",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start"
+  }
+}

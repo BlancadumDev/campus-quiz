@@ -1,0 +1,17 @@
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+server/src/data/db.json
+
+# Prototipos Python ajenos a la app Node/React
+/app/
+/frontend/
+/data/
+/main*.py
+/kahoot.html
+/PURPOSE.md
