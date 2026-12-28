@@ -53,7 +53,7 @@ export default function HostGame({ quizId, onExit }) {
   const [players, setPlayers] = useState([]);
   const [joinBaseUrl, setJoinBaseUrl] = useState(window.location.origin);
   const [copied, setCopied] = useState(false);
-  const [muted, setMutedState] = useState(() => isMuted());
+  const [muted, setMuted] = useState(() => isMuted());
 
   const [countdown, setCountdown] = useState(null);
   const [countdownLeft, setCountdownLeft] = useState(3);
@@ -215,7 +215,7 @@ export default function HostGame({ quizId, onExit }) {
 
   const toggleMute = () => {
     const next = !muted;
-    setMutedState(next);
+    setMuted(next);
     saveMuted(next);
   };
 

@@ -39,7 +39,7 @@ export default function SoloGame({ quiz, onExit }) {
   const lastUrgentTickRef = useRef(null);
   const startedAtRef = useRef(Date.now());
 
-  const [muted, setMutedState] = useState(() => isMuted());
+  const [muted, setMuted] = useState(() => isMuted());
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState(questions.length > 0 ? 'question' : 'empty'); // question | reveal | finished | empty
   const [timeLeft, setTimeLeft] = useState(() => Number(questions[0]?.timeLimit) || 20);
@@ -153,7 +153,7 @@ export default function SoloGame({ quiz, onExit }) {
 
   const toggleMute = () => {
     const next = !muted;
-    setMutedState(next);
+    setMuted(next);
     saveMuted(next);
   };
 

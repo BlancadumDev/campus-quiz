@@ -53,7 +53,7 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
   const [pin, setPin] = useState(initialPin || savedSessionRef.current?.pin || '');
   const [name, setName] = useState(savedSessionRef.current?.name || defaultName || '');
   const [error, setError] = useState('');
-  const [muted, setMutedState] = useState(() => isMuted());
+  const [muted, setMuted] = useState(() => isMuted());
   const [playerInfo, setPlayerInfo] = useState(null);
   const [quizTitle, setQuizTitle] = useState('');
   const [countdown, setCountdown] = useState(null);
@@ -193,7 +193,7 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
 
   const toggleMute = () => {
     const next = !muted;
-    setMutedState(next);
+    setMuted(next);
     saveMuted(next);
   };
 
