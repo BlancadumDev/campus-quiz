@@ -8,6 +8,7 @@ async function request(path, options = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `Error ${res.status}`);
     err.status = res.status;
+    err.data = data;
     throw err;
   }
   return data;

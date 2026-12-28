@@ -12,6 +12,7 @@ export const config = {
   // Modos: 'local' (login + registro + API token) o 'open' (sin login)
   authMode: process.env.AUTH_MODE || 'local',
   authSecret: process.env.AUTH_SECRET || '',
+  inviteCode: process.env.INVITE_CODE || '',
   sessionCookieName: 'cq_session',
 };
 

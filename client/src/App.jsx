@@ -17,6 +17,7 @@ export default function App() {
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('local');
+  const [inviteRequired, setInviteRequired] = useState(false);
   const [user, setUser] = useState(null);
 
   // Si alguien escanea el QR (?pin=123456), abrimos directo la pantalla de unirse
@@ -34,9 +35,12 @@ export default function App() {
       .me()
       .then((res) => {
         setAuthMode(res.authMode || 'local');
+        setInviteRequired(Boolean(res.inviteRequired));
         setUser(res.user || null);
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err?.data?.authMode) setAuthMode(err.data.authMode);
+        setInviteRequired(Boolean(err?.data?.inviteRequired));
         setUser(null);
       })
       .finally(() => {
@@ -153,6 +157,7 @@ export default function App() {
 
         {(view === 'manage' || view === 'editor' || view === 'host') && needsAuth && authChecked && (
           <AuthGate
+            inviteRequired={inviteRequired}
             onAuthenticated={(loggedUser) => {
               setUser(loggedUser);
               setView('manage');
