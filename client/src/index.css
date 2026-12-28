@@ -95,7 +95,7 @@ textarea {
   flex-wrap: wrap;
 }
 
-.topbar-menu-btn {
+.btn.topbar-menu-btn {
   display: none;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1079,7 +1079,7 @@ textarea {
     justify-content: space-between;
     gap: 8px;
   }
-  .topbar-menu-btn {
+  .btn.topbar-menu-btn {
     display: inline-grid;
     place-items: center;
   }
