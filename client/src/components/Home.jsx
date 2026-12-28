@@ -1,9 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, QrCode, Trophy, ArrowRight, Sparkles } from 'lucide-react';
+import { BookOpen, QrCode, Trophy, ArrowRight, Sparkles, Share2, Check } from 'lucide-react';
 
 export default function Home({ initialPin = '', isAuthenticated = false, onJoin, onManage, onGuide }) {
   const [pin, setPin] = useState(initialPin);
   const [error, setError] = useState('');
+  const [shared, setShared] = useState(false);
+
+  const handleShare = async () => {
+    const url = window.location.origin;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'CampusQuiz',
+          text: '¡Estudia y compite conmigo en CampusQuiz!',
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    navigator.clipboard?.writeText(url).then(() => {
+      setShared(true);
+      setTimeout(() => setShared(false), 1800);
+    });
+  };
 
   useEffect(() => {
     if (initialPin) setPin(initialPin);
@@ -56,6 +77,17 @@ export default function Home({ initialPin = '', isAuthenticated = false, onJoin,
               onClick={onGuide}
             >
               Ver guía paso a paso
+            </button>
+            <button
+              type="button"
+              className="btn btn-lg"
+              style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: '1px solid rgba(255,255,255,0.28)' }}
+              onClick={handleShare}
+              title="Compartir CampusQuiz"
+              aria-label="Compartir CampusQuiz"
+            >
+              {shared ? <Check size={18} /> : <Share2 size={18} />}
+              {shared ? '¡Enlace copiado!' : 'Compartir'}
             </button>
           </div>
         </div>
