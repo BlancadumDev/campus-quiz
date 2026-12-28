@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
@@ -121,6 +121,14 @@ export default function App() {
             >
               <LayoutGrid size={15} /> Mis Tests
             </button>
+            {authMode !== 'open' && !user && authChecked && (
+              <button
+                className="btn btn-sm btn-secondary"
+                onClick={() => setView('manage')}
+              >
+                <LogIn size={14} /> Entrar / Registrarse
+              </button>
+            )}
             {user && authMode !== 'open' && (
               <button
                 className="btn btn-sm btn-ghost"
