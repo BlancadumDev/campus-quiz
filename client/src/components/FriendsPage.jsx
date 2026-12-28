@@ -28,6 +28,7 @@ export default function FriendsPage({ user }) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState(false);
   const [rotatingLink, setRotatingLink] = useState(false);
+  const [rankingTab, setRankingTab] = useState('solo'); // 'solo' | 'group'
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -377,117 +378,179 @@ export default function FriendsPage({ user }) {
         </section>
       )}
 
-      {/* Mis amigos */}
+      {/* Dos Rankings: Individual vs Grupal */}
       <section className="card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Users size={18} color="#4f46e5" />
-            <strong style={{ fontSize: 16 }}>Mis amigos ({data.friends.length})</strong>
+            <Trophy size={18} color="#d97706" />
+            <strong style={{ fontSize: 16 }}>Rankings</strong>
           </div>
           {data.me && (
-            <span
-              className="badge"
-              style={{
-                background: '#eef2ff',
-                color: '#4338ca',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '5px 10px',
-              }}
-            >
-              <Trophy size={13} /> Tú: {(data.me.totalScore || 0).toLocaleString('es-ES')} pts
-            </span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                className="badge"
+                style={{
+                  background: '#eef2ff',
+                  color: '#4338ca',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '4px 10px',
+                }}
+              >
+                Individual: {(data.me.soloScore || 0).toLocaleString('es-ES')} pts
+              </span>
+              <span
+                className="badge"
+                style={{
+                  background: '#ecfdf5',
+                  color: '#047857',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '4px 10px',
+                }}
+              >
+                Grupal: {(data.me.groupScore || 0).toLocaleString('es-ES')} pts
+              </span>
+            </div>
           )}
+        </div>
+
+        <div className="auth-tabs" style={{ marginBottom: 14, maxWidth: 380 }}>
+          <button
+            type="button"
+            className={`auth-tab ${rankingTab === 'solo' ? 'active' : ''}`}
+            onClick={() => setRankingTab('solo')}
+          >
+            Ranking Individual
+          </button>
+          <button
+            type="button"
+            className={`auth-tab ${rankingTab === 'group' ? 'active' : ''}`}
+            onClick={() => setRankingTab('group')}
+          >
+            Ranking Grupal
+          </button>
         </div>
 
         {loading ? (
           <p style={{ margin: 0, fontSize: 14, color: '#64748b' }}>Cargando...</p>
-        ) : data.friends.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 14, color: '#64748b' }}>
-            Aún no tienes amigos añadidos. Escribe arriba el email de un compañero registrado para
-            enviarle una solicitud.
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {data.friends.map((f, idx) => (
-              <div
-                key={f.id}
-                className="card-subtle"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  padding: '12px 14px',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: idx === 0 ? '#d97706' : '#64748b',
-                      width: 22,
-                      textAlign: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    #{idx + 1}
-                  </span>
-                  <span
-                    className="brand-badge"
-                    style={{
-                      width: 36,
-                      height: 36,
-                      fontSize: 13,
-                      borderRadius: 999,
-                      background: getAvatarColor(f.email),
-                      boxShadow: 'none',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {getInitials(f.name)}
-                  </span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{f.name}</div>
-                    <div style={{ fontSize: 12, color: '#64748b', wordBreak: 'break-all' }}>
-                      {f.email}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ textAlign: 'right' }}>
-                    <div
+        ) : (() => {
+          const isGroup = rankingTab === 'group';
+          const scoreKey = isGroup ? 'groupScore' : 'soloScore';
+          const gamesKey = isGroup ? 'groupGames' : 'soloGames';
+          const participants = [
+            ...(data.me ? [{ ...data.me, isMe: true }] : []),
+            ...data.friends.map((f) => ({ ...f, isMe: false })),
+          ].sort(
+            (a, b) =>
+              (Number(b[scoreKey]) || 0) - (Number(a[scoreKey]) || 0) ||
+              String(a.name || '').localeCompare(String(b.name || ''))
+          );
+
+          if (participants.length === 0) {
+            return (
+              <p style={{ margin: 0, fontSize: 14, color: '#64748b' }}>
+                Aún no hay puntuaciones registradas.
+              </p>
+            );
+          }
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {participants.map((p, idx) => (
+                <div
+                  key={p.id}
+                  className="card-subtle"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '12px 14px',
+                    flexWrap: 'wrap',
+                    border: p.isMe ? '1.5px solid #2F5BFF' : undefined,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span
                       style={{
+                        fontSize: 12,
                         fontWeight: 800,
-                        fontSize: 14,
-                        color: '#312e81',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
+                        color: idx === 0 ? '#d97706' : '#64748b',
+                        width: 24,
+                        textAlign: 'center',
+                        flexShrink: 0,
                       }}
                     >
-                      <Trophy size={13} color="#d97706" /> {(f.totalScore || 0).toLocaleString('es-ES')} pts
-                    </div>
-                    <div style={{ fontSize: 11, color: '#64748b' }}>
-                      {f.gamesPlayed || 0} {f.gamesPlayed === 1 ? 'partida' : 'partidas'}
+                      #{idx + 1}
+                    </span>
+                    <span
+                      className="brand-badge"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        fontSize: 13,
+                        borderRadius: 999,
+                        background: getAvatarColor(p.email),
+                        boxShadow: 'none',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {getInitials(p.name)}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span>{p.name}</span>
+                        {p.isMe && (
+                          <span className="badge" style={{ fontSize: 10, padding: '1px 6px', background: '#dbeafe', color: '#1d4ed8' }}>
+                            Tú
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: 12, color: '#64748b', wordBreak: 'break-all' }}>
+                        {p.email}
+                      </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost icon-btn"
-                    title={`Eliminar a ${f.name}`}
-                    onClick={() => handleRemove(f)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div
+                        style={{
+                          fontWeight: 800,
+                          fontSize: 14,
+                          color: isGroup ? '#047857' : '#312e81',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        <Trophy size={13} color="#d97706" /> {(Number(p[scoreKey]) || 0).toLocaleString('es-ES')} pts
+                      </div>
+                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                        {Number(p[gamesKey]) || 0} {Number(p[gamesKey]) === 1 ? 'partida' : 'partidas'}
+                      </div>
+                    </div>
+                    {!p.isMe && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost icon-btn"
+                        title={`Eliminar a ${p.name}`}
+                        onClick={() => handleRemove(p)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          );
+        })()}
+        <p style={{ margin: '12px 0 0', fontSize: 12, color: '#64748b' }}>
+          Escala equilibrada: hasta <strong>100 pts</strong> por pregunta (+ bonus de racha de <strong>+5 a +25</strong>). Añadir un amigo suma <strong>+20 pts</strong> una única vez por pareja.
+        </p>
       </section>
 
       {/* Solicitudes enviadas */}

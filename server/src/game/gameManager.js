@@ -196,7 +196,7 @@ export function setupGameSocket(io) {
     const leaderboard = getLeaderboard(room);
     for (const player of room.players.values()) {
       if (player.userId && config.authMode !== 'open') {
-        quizRepository.recordUserScore(player.userId, player.score);
+        quizRepository.recordUserScore(player.userId, player.score, 'group');
       }
     }
     room.lastFinalData = {
@@ -494,8 +494,10 @@ export function setupGameSocket(io) {
       if (isCorrect) {
         player.streak += 1;
         player.correctCount += 1;
-        const speedPoints = Math.round(question.points * (0.5 + 0.5 * remainingRatio));
-        const streakBonus = Math.min(player.streak - 1, 5) * 50;
+        const rawBase = Number(question.points) || 100;
+        const normalizedBase = rawBase >= 200 ? Math.min(100, Math.round(rawBase / 10)) : Math.max(10, Math.min(100, rawBase));
+        const speedPoints = Math.round(normalizedBase * (0.5 + 0.5 * remainingRatio));
+        const streakBonus = Math.min(player.streak - 1, 5) * 5;
         pointsEarned = speedPoints + streakBonus;
         player.score += pointsEarned;
       } else {

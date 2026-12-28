@@ -30,7 +30,8 @@ friendRouter.get('/', (req, res) => {
 friendRouter.post('/score', (req, res) => {
   const userId = ensureLocalUser(req, res);
   if (!userId) return;
-  const result = quizRepository.recordUserScore(userId, req.body?.score);
+  const mode = req.body?.mode === 'group' ? 'group' : 'solo';
+  const result = quizRepository.recordUserScore(userId, req.body?.score, mode);
   if (!result) {
     return res.status(404).json({ error: 'Usuario no encontrado.' });
   }

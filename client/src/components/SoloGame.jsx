@@ -129,14 +129,15 @@ export default function SoloGame({ quiz, onExit }) {
     const elapsedMs = Math.max(0, Date.now() - startedAtRef.current);
     const durationMs = currentLimit * 1000;
     const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedMs / durationMs));
-    const basePoints = Number(currentQuestion.points) || 1000;
+    const rawBase = Number(currentQuestion.points) || 100;
+    const basePoints = rawBase >= 200 ? Math.min(100, Math.round(rawBase / 10)) : Math.max(10, Math.min(100, rawBase));
 
     let earned = 0;
     let nextStreak = 0;
     if (isCorrect) {
       nextStreak = streak + 1;
       const speedPoints = Math.round(basePoints * (0.5 + 0.5 * remainingRatio));
-      const streakBonus = Math.min(nextStreak - 1, 5) * 50;
+      const streakBonus = Math.min(nextStreak - 1, 5) * 5;
       earned = speedPoints + streakBonus;
       setScore((s) => s + earned);
       setStreak(nextStreak);
@@ -172,7 +173,7 @@ export default function SoloGame({ quiz, onExit }) {
     const nextIdx = index + 1;
     if (nextIdx >= questions.length) {
       playPodiumReveal(1);
-      api.recordMyScore(score).catch(() => {});
+      api.recordMyScore(score, 'solo').catch(() => {});
       setPhase('finished');
     } else {
       setSelectedIndex(null);

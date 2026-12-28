@@ -5,7 +5,8 @@ import { config } from '../config.js';
 import { buildSeedData } from '../data/seed.js';
 import { generateApiToken } from '../auth/authUtils.js';
 
-const FRIEND_BONUS_POINTS = 200;
+const FRIEND_BONUS_POINTS = 20;
+const SCORE_SCALE_VERSION = 2;
 
 /**
  * Repositorio basado en archivo JSON local.
@@ -48,6 +49,21 @@ class QuizRepository {
       if (!this.data.meta || typeof this.data.meta !== 'object') this.data.meta = {};
       if (!this.data.meta.authSecret) {
         this.data.meta.authSecret = crypto.randomBytes(32).toString('hex');
+        this._persist();
+      }
+      if ((Number(this.data.meta.scoreScaleVersion) || 1) < SCORE_SCALE_VERSION) {
+        for (const u of this.data.users) {
+          const oldTotal = Number(u.totalScore) || 0;
+          const oldGames = Number(u.gamesPlayed) || 0;
+          const scaled = Math.round(oldTotal / 10);
+          u.soloScore = Number.isFinite(Number(u.soloScore)) ? Math.round(Number(u.soloScore) / 10) : scaled;
+          u.soloGames = Number.isFinite(Number(u.soloGames)) ? Number(u.soloGames) : oldGames;
+          u.groupScore = Number.isFinite(Number(u.groupScore)) ? Math.round(Number(u.groupScore) / 10) : 0;
+          u.groupGames = Number.isFinite(Number(u.groupGames)) ? Number(u.groupGames) : 0;
+          u.totalScore = u.soloScore + u.groupScore;
+          u.gamesPlayed = u.soloGames + u.groupGames;
+        }
+        this.data.meta.scoreScaleVersion = SCORE_SCALE_VERSION;
         this._persist();
       }
     } catch {
@@ -117,6 +133,10 @@ class QuizRepository {
       ...(googleId ? { googleId } : {}),
       apiToken: generateApiToken(),
       friendInviteCode: `fr_${crypto.randomBytes(12).toString('hex')}`,
+      soloScore: 0,
+      soloGames: 0,
+      groupScore: 0,
+      groupGames: 0,
       totalScore: 0,
       gamesPlayed: 0,
       createdAt: new Date().toISOString(),
@@ -194,8 +214,10 @@ class QuizRepository {
     const uB = this.getUserById(userIdB);
     if (!uA || !uB) return 0;
 
-    uA.totalScore = (Number(uA.totalScore) || 0) + FRIEND_BONUS_POINTS;
-    uB.totalScore = (Number(uB.totalScore) || 0) + FRIEND_BONUS_POINTS;
+    uA.soloScore = (Number(uA.soloScore) || 0) + FRIEND_BONUS_POINTS;
+    uB.soloScore = (Number(uB.soloScore) || 0) + FRIEND_BONUS_POINTS;
+    uA.totalScore = (Number(uA.soloScore) || 0) + (Number(uA.groupScore) || 0);
+    uB.totalScore = (Number(uB.soloScore) || 0) + (Number(uB.groupScore) || 0);
     this.data.meta.friendBonusPairs.push(pairKey);
     return FRIEND_BONUS_POINTS;
   }
@@ -427,24 +449,41 @@ class QuizRepository {
 
   sanitizePublicUser(user) {
     if (!user) return null;
+    const soloScore = Number(user.soloScore) || 0;
+    const soloGames = Number(user.soloGames) || 0;
+    const groupScore = Number(user.groupScore) || 0;
+    const groupGames = Number(user.groupGames) || 0;
     return {
       id: user.id,
       name: user.name,
       email: user.email,
-      totalScore: Number(user.totalScore) || 0,
-      gamesPlayed: Number(user.gamesPlayed) || 0,
+      soloScore,
+      soloGames,
+      groupScore,
+      groupGames,
+      totalScore: soloScore + groupScore,
+      gamesPlayed: soloGames + groupGames,
     };
   }
 
-  recordUserScore(userId, points) {
+  recordUserScore(userId, points, mode = 'solo') {
     if (!userId) return null;
     const user = this.getUserById(userId);
     if (!user) return null;
-    const safePoints = Math.max(0, Math.min(500000, Math.round(Number(points) || 0)));
-    user.totalScore = (Number(user.totalScore) || 0) + safePoints;
-    user.gamesPlayed = (Number(user.gamesPlayed) || 0) + 1;
+    const safePoints = Math.max(0, Math.min(50000, Math.round(Number(points) || 0)));
+    const target = mode === 'group' ? 'group' : 'solo';
+
+    if (target === 'group') {
+      user.groupScore = (Number(user.groupScore) || 0) + safePoints;
+      user.groupGames = (Number(user.groupGames) || 0) + 1;
+    } else {
+      user.soloScore = (Number(user.soloScore) || 0) + safePoints;
+      user.soloGames = (Number(user.soloGames) || 0) + 1;
+    }
+    user.totalScore = (Number(user.soloScore) || 0) + (Number(user.groupScore) || 0);
+    user.gamesPlayed = (Number(user.soloGames) || 0) + (Number(user.groupGames) || 0);
     this._persist();
-    return { totalScore: user.totalScore, gamesPlayed: user.gamesPlayed };
+    return this.sanitizePublicUser(user);
   }
 
   listFriendsAndRequests(userId) {
