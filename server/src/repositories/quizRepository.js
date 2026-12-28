@@ -113,6 +113,7 @@ class QuizRepository {
       email: String(email || '').trim().toLowerCase(),
       passwordHash,
       apiToken: generateApiToken(),
+      friendInviteCode: `fr_${crypto.randomBytes(12).toString('hex')}`,
       createdAt: new Date().toISOString(),
     };
     this.data.users.push(user);
@@ -137,6 +138,61 @@ class QuizRepository {
     user.apiToken = generateApiToken();
     this._persist();
     return user.apiToken;
+  }
+
+  getOrCreateFriendInviteCode(userId) {
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    if (!user.friendInviteCode) {
+      user.friendInviteCode = `fr_${crypto.randomBytes(12).toString('hex')}`;
+      this._persist();
+    }
+    return user.friendInviteCode;
+  }
+
+  rotateFriendInviteCode(userId) {
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    user.friendInviteCode = `fr_${crypto.randomBytes(12).toString('hex')}`;
+    this._persist();
+    return user.friendInviteCode;
+  }
+
+  acceptFriendInvite(accepterId, code) {
+    const clean = String(code || '').trim();
+    if (!clean) return { error: 'Enlace de invitación no válido.', status: 400 };
+    const inviter = this.data.users.find((u) => u.friendInviteCode === clean);
+    if (!inviter) return { error: 'El enlace de invitación no existe o ha sido regenerado.', status: 404 };
+    if (inviter.id === accepterId) return { error: 'Este es tu propio enlace de invitación.', status: 400 };
+
+    const existing = (this.data.friendRequests || []).find(
+      (r) =>
+        (r.fromUserId === inviter.id && r.toUserId === accepterId) ||
+        (r.fromUserId === accepterId && r.toUserId === inviter.id)
+    );
+
+    const now = new Date().toISOString();
+    if (existing) {
+      if (existing.status === 'accepted') {
+        return { alreadyFriends: true, friend: this.sanitizePublicUser(inviter) };
+      }
+      existing.status = 'accepted';
+      existing.updatedAt = now;
+      this._persist();
+      return { alreadyFriends: false, friend: this.sanitizePublicUser(inviter) };
+    }
+
+    const friendship = {
+      id: crypto.randomUUID(),
+      fromUserId: inviter.id,
+      toUserId: accepterId,
+      status: 'accepted',
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.friendRequests.push(friendship);
+    this._persist();
+    return { alreadyFriends: false, friend: this.sanitizePublicUser(inviter) };
   }
 
   // ---- Asignaturas ----

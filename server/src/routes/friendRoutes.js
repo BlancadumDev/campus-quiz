@@ -18,7 +18,29 @@ function ensureLocalUser(req, res) {
 friendRouter.get('/', (req, res) => {
   const userId = ensureLocalUser(req, res);
   if (!userId) return;
-  res.json(quizRepository.listFriendsAndRequests(userId));
+  const inviteCode = quizRepository.getOrCreateFriendInviteCode(userId);
+  res.json({
+    ...quizRepository.listFriendsAndRequests(userId),
+    inviteCode,
+  });
+});
+
+friendRouter.post('/invite/rotate', (req, res) => {
+  const userId = ensureLocalUser(req, res);
+  if (!userId) return;
+  const inviteCode = quizRepository.rotateFriendInviteCode(userId);
+  res.json({ ok: true, inviteCode });
+});
+
+friendRouter.post('/invite/accept', (req, res) => {
+  const userId = ensureLocalUser(req, res);
+  if (!userId) return;
+  const code = String(req.body?.code || '').trim();
+  const result = quizRepository.acceptFriendInvite(userId, code);
+  if (result.error) {
+    return res.status(result.status || 400).json({ error: result.error });
+  }
+  res.json({ ok: true, ...result });
 });
 
 friendRouter.post('/request', (req, res) => {

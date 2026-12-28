@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Users, Check, X, Trash2, Clock } from 'lucide-react';
+import { UserPlus, Users, Check, X, Trash2, Clock, Link2, Copy, MessageCircle, RefreshCw } from 'lucide-react';
 import { api } from '../api.js';
 
 const AVATAR_BG = ['#4f46e5', '#0284c7', '#059669', '#d97706', '#db2777', '#7c3aed', '#dc2626'];
@@ -20,10 +20,12 @@ function getInitials(name = '?') {
 }
 
 export default function FriendsPage() {
-  const [data, setData] = useState({ friends: [], incoming: [], outgoing: [] });
+  const [data, setData] = useState({ friends: [], incoming: [], outgoing: [], inviteCode: '' });
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [rotatingLink, setRotatingLink] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -36,6 +38,7 @@ export default function FriendsPage() {
         friends: res.friends || [],
         incoming: res.incoming || [],
         outgoing: res.outgoing || [],
+        inviteCode: res.inviteCode || '',
       });
     } catch (err) {
       setError(err.message);
@@ -45,8 +48,63 @@ export default function FriendsPage() {
   };
 
   useEffect(() => {
-    loadFriends();
+    const params = new URLSearchParams(window.location.search);
+    const inviteCode = params.get('invitar');
+    if (inviteCode) {
+      // Limpiamos el parámetro de la URL para no repetir la petición al recargar
+      window.history.replaceState({}, '', window.location.pathname);
+      api
+        .acceptFriendInvite(inviteCode)
+        .then((res) => {
+          const name = res.friend?.name || 'tu amigo';
+          setNotice(
+            res.alreadyFriends
+              ? `Ya eras amigo/a de ${name}.`
+              : `¡Ahora ${name} y tú sois amigos!`
+          );
+        })
+        .catch((err) => {
+          setError(err.message);
+        })
+        .finally(() => {
+          loadFriends();
+        });
+    } else {
+      loadFriends();
+    }
   }, []);
+
+  const inviteUrl = data.inviteCode
+    ? `${window.location.origin}/amigos?invitar=${encodeURIComponent(data.inviteCode)}`
+    : '';
+  const whatsappUrl = inviteUrl
+    ? `https://wa.me/?text=${encodeURIComponent(
+        `¡Agrégame como amigo en CampusQuiz para jugar juntos! ${inviteUrl}`
+      )}`
+    : '#';
+
+  const handleCopyLink = () => {
+    if (!inviteUrl) return;
+    navigator.clipboard?.writeText(inviteUrl).then(() => {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    });
+  };
+
+  const handleRotateLink = async () => {
+    if (!window.confirm('¿Generar un enlace nuevo? El enlace anterior dejará de funcionar.')) return;
+    setRotatingLink(true);
+    setError('');
+    try {
+      const res = await api.rotateFriendInvite();
+      setData((prev) => ({ ...prev, inviteCode: res.inviteCode || '' }));
+      setNotice('Enlace de invitación regenerado.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRotatingLink(false);
+    }
+  };
 
   const handleSendRequest = async (e) => {
     e.preventDefault();
@@ -99,6 +157,59 @@ export default function FriendsPage() {
           Añade a tus compañeros de clase por email para gestionar tu círculo de CampusQuiz.
         </p>
       </div>
+
+      {/* Invitar con enlace / WhatsApp */}
+      {inviteUrl && (
+        <section className="card" style={{ border: '1.5px solid #bbf7d0', background: '#f0fdf4' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <Link2 size={18} color="#16a34a" />
+            <strong style={{ fontSize: 16 }}>Invitar por WhatsApp o enlace</strong>
+          </div>
+          <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#166534', lineHeight: 1.45 }}>
+            Cualquier compañero que abra este enlace e inicie sesión se añadirá directamente a tu
+            lista de amigos.
+          </p>
+          <code
+            style={{
+              display: 'block',
+              background: '#fff',
+              border: '1px solid #bbf7d0',
+              padding: '9px 12px',
+              borderRadius: 10,
+              fontSize: 12,
+              wordBreak: 'break-all',
+              marginBottom: 12,
+              color: '#0f172a',
+            }}
+          >
+            {inviteUrl}
+          </code>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn"
+              style={{ background: '#16a34a', color: '#fff' }}
+            >
+              <MessageCircle size={16} /> Enviar por WhatsApp
+            </a>
+            <button type="button" className="btn btn-secondary" onClick={handleCopyLink}>
+              {copiedLink ? <Check size={15} /> : <Copy size={15} />}
+              {copiedLink ? '¡Copiado!' : 'Copiar enlace'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleRotateLink}
+              disabled={rotatingLink}
+              title="Invalidar enlace anterior y generar uno nuevo"
+            >
+              <RefreshCw size={15} /> Regenerar
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Formulario añadir amigo */}
       <form className="card" onSubmit={handleSendRequest}>

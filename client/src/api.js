@@ -38,6 +38,9 @@ export const api = {
     request(`/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteQuiz: (id) => request(`/quizzes/${id}`, { method: 'DELETE' }),
   listFriends: () => request('/friends'),
+  rotateFriendInvite: () => request('/friends/invite/rotate', { method: 'POST' }),
+  acceptFriendInvite: (code) =>
+    request('/friends/invite/accept', { method: 'POST', body: JSON.stringify({ code }) }),
   sendFriendRequest: (email) =>
     request('/friends/request', { method: 'POST', body: JSON.stringify({ email }) }),
   respondFriendRequest: (id, action) =>
