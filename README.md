@@ -2,13 +2,15 @@
 
 Plataforma de tests grupales en tiempo real inspirada en Kahoot, construida con **Node.js + Express + Socket.IO + React (Vite)** y almacenamiento local en JSON.
 
-## Características del MVP
+## Características principales
 
-- **Multijugador en tiempo real** con código **PIN de 6 dígitos**.
-- **Código QR automático** en la sala del anfitrión (usa la IP de tu red Wi-Fi local cuando abres en `localhost`, para que tus compañeros entren escaneando con el móvil).
-- **Organización por asignaturas** y editor visual para crear, editar y eliminar tests (tiempo por pregunta, 4 opciones y respuesta correcta).
-- **Puntuación por rapidez y racha**, gráfico de barras de respuestas tras cada pregunta, tabla de clasificación y **podio final**.
-- Incluye **3 asignaturas y 3 tests de ejemplo** cargados automáticamente la primera vez que arranca el servidor.
+- **Dos modos de juego:** **En equipo** (multijugador en tiempo real con **PIN de 6 dígitos** y **QR**) e **Individual** (práctica con repaso de preguntas falladas).
+- **Organización por asignaturas** con reordenamiento **drag & drop**, editor visual, etiquetas por **EAC**, **Importar JSON** y **Mezclador aleatorio** (incluye barajado de opciones A/B/C/D).
+- **Experiencia tipo Kahoot:** cuenta atrás `3-2-1`, barra de tiempo, efectos de sonido con Web Audio API (fanfarria festiva de victoria), rachas, gráfico de barras y podio escalonado con confeti.
+- **Sistema de amigos (`/amigos`):** añade amigos por **email** o comparte tu **enlace de invitación personalizado por WhatsApp**. Cada nueva amistad suma **`+200 puntos`** a ambos usuarios y muestra el ranking acumulado de puntuación y partidas.
+- **Cuentas seguras y automatización:** registro/login multiusuario (`scrypt` + cookie JWT `HttpOnly`), rate limiting, política de contraseña fuerte, Google OAuth 2.0 opcional y **API Token** para `POST /api/quizzes/import`.
+- **Guía pública (`/guia`), páginas legales (`/privacidad`, `/condiciones`) y modo claro/oscuro** con paleta y logo oficiales.
+- **Extensión de Chrome (`extension/`):** importa JSON en 1 clic y copia el prompt para tu IA con el texto seleccionado.
 
 ## Cómo ejecutarlo
 

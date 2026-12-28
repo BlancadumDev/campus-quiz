@@ -11,6 +11,7 @@ import {
   Sparkles,
   ArrowRight,
   Download,
+  Users,
 } from 'lucide-react';
 
 const AI_PROMPT = `Convierte el siguiente temario / documento / PDF en un test de opción múltiple para importar en CampusQuiz.
@@ -316,7 +317,25 @@ export default function ReadmeGuide({ onGoHome, onGoManage }) {
           Pulsa <strong>Presentar en vivo</strong> en cualquier test para abrir la sala con su{' '}
           <strong>PIN de 6 dígitos</strong> y <strong>código QR</strong>. Los jugadores escanean el
           QR o ponen el PIN (con su sesión iniciada) y verán la cuenta atrás <code>3-2-1</code>,
-          sonidos, rachas, ranking en directo y el podio final con confeti.
+          sonidos, rachas, ranking en directo y el podio final con confeti. También puedes usar el
+          botón <strong>Individual</strong> para repasar solo a tu ritmo con resumen de falladas.
+        </p>
+      </section>
+
+      {/* Paso 6 */}
+      <section className="card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <div className="feature-icon" style={{ margin: 0, background: '#dcfce7', color: '#16a34a' }}>
+            <Users size={20} />
+          </div>
+          <h2 style={{ fontSize: 20 }}>6. Añade amigos y gana +200 pts</h2>
+        </div>
+        <p style={{ color: '#475569', fontSize: 14, lineHeight: 1.6, margin: 0 }}>
+          En la sección <strong>Amigos</strong> (<code>/amigos</code>) puedes añadir compañeros
+          por su <strong>email</strong> o enviarles tu <strong>enlace personal por WhatsApp</strong>{' '}
+          con un mensaje personalizado. Cuando aceptan o entran por tu enlace,{' '}
+          <strong>ambos sumáis +200 puntos</strong> (una vez por pareja) y podréis ver el ranking
+          de puntuación acumulada y partidas jugadas de cada amigo.
         </p>
       </section>
     </div>
