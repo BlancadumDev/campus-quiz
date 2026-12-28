@@ -9,6 +9,7 @@ import SoloGame from './components/SoloGame.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ReadmeGuide from './components/ReadmeGuide.jsx';
 import FriendsPage from './components/FriendsPage.jsx';
+import LegalPage from './components/LegalPage.jsx';
 import { api } from './api.js';
 
 function parseRoute(pathname, search) {
@@ -17,6 +18,8 @@ function parseRoute(pathname, search) {
   const pin = (params.get('pin') || '').replace(/\D/g, '').slice(0, 6);
 
   if (path === '/guia' || path === '/readme') return { view: 'guide', pin };
+  if (path === '/privacidad' || path === '/privacy') return { view: 'privacy', pin };
+  if (path === '/condiciones' || path === '/terminos' || path === '/terms') return { view: 'terms', pin };
   if (path === '/entrar' || path === '/login' || path === '/registro') return { view: 'login', pin };
   if (path === '/tests') return { view: 'manage', pin };
   if (path === '/tests/nuevo') return { view: 'editor', quizId: null, pin };
@@ -296,6 +299,10 @@ export default function App() {
           <ReadmeGuide onGoHome={() => navigate('/')} onGoManage={handleOpenManage} />
         )}
 
+        {(view === 'privacy' || view === 'terms') && (
+          <LegalPage type={view} onBack={() => navigate('/')} />
+        )}
+
         {requiresLoginForView && needsAuth && authChecked && (
           <AuthGate
             inviteRequired={inviteRequired}
@@ -338,6 +345,53 @@ export default function App() {
           />
         )}
       </main>
+
+      <footer
+        style={{
+          borderTop: '1px solid var(--border)',
+          background: 'rgba(255, 255, 255, 0.72)',
+          padding: '14px 20px',
+          fontSize: 12.5,
+          color: '#64748b',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1180,
+            margin: '0 auto',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <span>CampusQuiz</span>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => navigate('/guia')}
+              style={{ border: 'none', background: 'none', color: '#475569', cursor: 'pointer', padding: 0, fontSize: 12.5 }}
+            >
+              Guía
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/privacidad')}
+              style={{ border: 'none', background: 'none', color: '#475569', cursor: 'pointer', padding: 0, fontSize: 12.5 }}
+            >
+              Privacidad
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/condiciones')}
+              style={{ border: 'none', background: 'none', color: '#475569', cursor: 'pointer', padding: 0, fontSize: 12.5 }}
+            >
+              Condiciones del Servicio
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
