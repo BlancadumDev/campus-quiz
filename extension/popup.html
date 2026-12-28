@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusQuiz</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="badge">Q</span>
+        <div>
+          <div class="title">CampusQuiz</div>
+          <div class="subtitle">Importador rápido</div>
+        </div>
+      </div>
+      <div class="quick-links">
+        <button id="open-tests" class="icon-link" title="Abrir Mis Tests">Tests</button>
+        <button id="open-guide" class="icon-link" title="Abrir Guía">Guía</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="import">Importar</button>
+      <button class="tab" data-tab="prompt">Prompt IA</button>
+      <button class="tab" data-tab="settings">Ajustes</button>
+    </nav>
+
+    <main>
+      <!-- Tab Importar JSON -->
+      <section id="tab-import" class="panel active">
+        <div class="row-2">
+          <label class="field">
+            <span>Asignatura (opcional)</span>
+            <input id="override-subject" type="text" placeholder="Ej. Digitalización" />
+          </label>
+          <label class="field">
+            <span>EAC (opcional)</span>
+            <input id="override-eac" type="text" placeholder="Ej. EAC1" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Pega aquí el JSON del test</span>
+          <textarea
+            id="json-input"
+            rows="7"
+            placeholder='{"subjectName":"Digitalización","eac":"EAC1","title":"...","questions":[...]}'
+          ></textarea>
+        </label>
+
+        <button id="btn-import" class="btn btn-primary">Subir a CampusQuiz</button>
+        <div id="import-status" class="status" hidden></div>
+      </section>
+
+      <!-- Tab Prompt IA -->
+      <section id="tab-prompt" class="panel">
+        <p class="hint">
+          Copia el prompt y pégalo en Gemini, ChatGPT o Claude. Si seleccionas texto en una web o
+          apuntes antes de abrir la extensión, puedes incluirlo automáticamente.
+        </p>
+
+        <button id="btn-copy-prompt" class="btn btn-secondary">
+          Copiar prompt base
+        </button>
+        <button id="btn-copy-with-selection" class="btn btn-primary">
+          Copiar prompt + texto seleccionado
+        </button>
+
+        <div id="prompt-status" class="status" hidden></div>
+      </section>
+
+      <!-- Tab Ajustes -->
+      <section id="tab-settings" class="panel">
+        <label class="field">
+          <span>URL del servidor</span>
+          <input id="server-url" type="url" placeholder="https://quiz.82.70.94.32.sslip.io" />
+        </label>
+
+        <label class="field">
+          <span>API Token (cq_...)</span>
+          <input id="api-token" type="password" placeholder="Pega tu token de Mis Tests → API Token" />
+        </label>
+
+        <div class="row-2">
+          <button id="btn-save-settings" class="btn btn-primary">Guardar</button>
+          <button id="btn-test-conn" class="btn btn-secondary">Probar conexión</button>
+        </div>
+
+        <div id="settings-status" class="status" hidden></div>
+
+        <div class="links-box">
+          <button id="open-home" class="link-row">Ir a inicio (Unirse con PIN) →</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
