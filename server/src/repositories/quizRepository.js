@@ -204,6 +204,30 @@ class QuizRepository {
     return true;
   }
 
+  reorderSubjects(orderedIds = [], ownerId = null) {
+    const orderMap = new Map(orderedIds.map((id, index) => [String(id), index]));
+    const owned = [];
+    const others = [];
+
+    for (const s of this.data.subjects) {
+      if (!ownerId || s.ownerId === ownerId) {
+        owned.push(s);
+      } else {
+        others.push(s);
+      }
+    }
+
+    owned.sort((a, b) => {
+      const idxA = orderMap.has(a.id) ? orderMap.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const idxB = orderMap.has(b.id) ? orderMap.get(b.id) : Number.MAX_SAFE_INTEGER;
+      return idxA - idxB;
+    });
+
+    this.data.subjects = [...owned, ...others];
+    this._persist();
+    return this.listSubjects(ownerId);
+  }
+
   // ---- Quizzes ----
 
   listQuizzes(subjectId = null, ownerId = null) {

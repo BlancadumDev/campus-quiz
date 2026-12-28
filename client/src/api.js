@@ -24,6 +24,8 @@ export const api = {
   createSubject: (body) => request('/subjects', { method: 'POST', body: JSON.stringify(body) }),
   updateSubject: (id, body) =>
     request(`/subjects/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  reorderSubjects: (orderedIds) =>
+    request('/subjects/reorder', { method: 'PUT', body: JSON.stringify({ orderedIds }) }),
   deleteSubject: (id) => request(`/subjects/${id}`, { method: 'DELETE' }),
   listQuizzes: (subjectId) =>
     request(subjectId ? `/quizzes?subjectId=${encodeURIComponent(subjectId)}` : '/quizzes'),

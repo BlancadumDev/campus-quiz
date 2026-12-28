@@ -14,6 +14,7 @@ import {
   Copy,
   Check,
   RefreshCw,
+  GripVertical,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { SUBJECT_COLORS } from '../constants.js';
@@ -30,6 +31,8 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
   const [showApiPanel, setShowApiPanel] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
   const [rotatingToken, setRotatingToken] = useState(false);
+  const [draggedSubjectId, setDraggedSubjectId] = useState(null);
+  const [dragOverInfo, setDragOverInfo] = useState({ id: null, position: null });
 
   const [showSubjectForm, setShowSubjectForm] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -190,6 +193,60 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
       setError(err.message);
     } finally {
       setRotatingToken(false);
+    }
+  };
+
+  const handleDragStart = (e, subjectId) => {
+    setDraggedSubjectId(subjectId);
+    e.dataTransfer.effectAllowed = 'move';
+    try {
+      e.dataTransfer.setData('text/plain', subjectId);
+    } catch {
+      // ignore in restricted environments
+    }
+  };
+
+  const handleDragOver = (e, targetId) => {
+    e.preventDefault();
+    if (!draggedSubjectId || draggedSubjectId === targetId) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const position = e.clientY - rect.top < rect.height / 2 ? 'top' : 'bottom';
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverInfo.id !== targetId || dragOverInfo.position !== position) {
+      setDragOverInfo({ id: targetId, position });
+    }
+  };
+
+  const handleDragEnd = () => {
+    setDraggedSubjectId(null);
+    setDragOverInfo({ id: null, position: null });
+  };
+
+  const handleDrop = async (e, targetId) => {
+    e.preventDefault();
+    const sourceId = draggedSubjectId || e.dataTransfer.getData('text/plain');
+    const dropPos = dragOverInfo.position || 'bottom';
+    handleDragEnd();
+
+    if (!sourceId || sourceId === targetId) return;
+    const previous = subjects;
+    const fromIdx = subjects.findIndex((s) => s.id === sourceId);
+    const targetIdx = subjects.findIndex((s) => s.id === targetId);
+    if (fromIdx === -1 || targetIdx === -1) return;
+
+    const next = [...subjects];
+    const [moved] = next.splice(fromIdx, 1);
+    let insertIdx = next.findIndex((s) => s.id === targetId);
+    if (dropPos === 'bottom') insertIdx += 1;
+    next.splice(insertIdx, 0, moved);
+
+    setSubjects(next);
+    try {
+      const updated = await api.reorderSubjects(next.map((s) => s.id));
+      setSubjects(updated);
+    } catch (err) {
+      setSubjects(previous);
+      setError(err.message);
     }
   };
 
@@ -404,35 +461,56 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
               <span style={{ fontSize: 12, opacity: 0.7 }}>{quizzes.length}</span>
             </button>
 
-            {subjects.map((subj) => (
-              <div key={subj.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <button
-                  className={`subject-item ${selectedSubjectId === subj.id ? 'active' : ''}`}
-                  onClick={() => setSelectedSubjectId(subj.id)}
+            {subjects.map((subj) => {
+              const isDragging = draggedSubjectId === subj.id;
+              const isOverTop = dragOverInfo.id === subj.id && dragOverInfo.position === 'top';
+              const isOverBottom = dragOverInfo.id === subj.id && dragOverInfo.position === 'bottom';
+              return (
+                <div
+                  key={subj.id}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, subj.id)}
+                  onDragOver={(e) => handleDragOver(e, subj.id)}
+                  onDragLeave={() => {
+                    if (dragOverInfo.id === subj.id) {
+                      setDragOverInfo({ id: null, position: null });
+                    }
+                  }}
+                  onDrop={(e) => handleDrop(e, subj.id)}
+                  onDragEnd={handleDragEnd}
+                  className={`subject-row${isDragging ? ' dragging' : ''}${isOverTop ? ' drag-over-top' : ''}${isOverBottom ? ' drag-over-bottom' : ''}`}
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                    <span className="subject-dot" style={{ background: subj.color }} />
-                    <span
-                      style={{
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {subj.name}
-                    </span>
+                  <span className="subject-drag-handle" title="Arrastra para reordenar">
+                    <GripVertical size={14} />
                   </span>
-                  <span style={{ fontSize: 12, opacity: 0.7 }}>{subj.quizCount}</span>
-                </button>
-                <button
-                  className="btn btn-ghost icon-btn"
-                  title="Eliminar asignatura"
-                  onClick={() => handleDeleteSubject(subj)}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
+                  <button
+                    className={`subject-item ${selectedSubjectId === subj.id ? 'active' : ''}`}
+                    onClick={() => setSelectedSubjectId(subj.id)}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span className="subject-dot" style={{ background: subj.color }} />
+                      <span
+                        style={{
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {subj.name}
+                      </span>
+                    </span>
+                    <span style={{ fontSize: 12, opacity: 0.7 }}>{subj.quizCount}</span>
+                  </button>
+                  <button
+                    className="btn btn-ghost icon-btn"
+                    title="Eliminar asignatura"
+                    onClick={() => handleDeleteSubject(subj)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </aside>
 

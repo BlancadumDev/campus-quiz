@@ -119,6 +119,15 @@ apiRouter.post('/subjects', requireAuth, (req, res) => {
   res.status(201).json(created);
 });
 
+apiRouter.put('/subjects/reorder', requireAuth, (req, res) => {
+  const { orderedIds } = req.body || {};
+  if (!Array.isArray(orderedIds)) {
+    return res.status(400).json({ error: 'Se esperaba un array orderedIds.' });
+  }
+  const updated = quizRepository.reorderSubjects(orderedIds, getOwnerId(req));
+  res.json(updated);
+});
+
 apiRouter.put('/subjects/:id', requireAuth, (req, res) => {
   const updated = quizRepository.updateSubject(req.params.id, req.body || {}, getOwnerId(req));
   if (!updated) {
