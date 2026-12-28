@@ -5,6 +5,14 @@
   --surface-muted: #f6f7f9;
   --text: #111111;
   --text-muted: #64748b;
+  --game-bg: linear-gradient(160deg, #f8fafc 0%, #eef2ff 55%, #e0e7ff 100%);
+  --game-text: #111111;
+  --game-topbar-bg: rgba(255, 255, 255, 0.86);
+  --game-topbar-border: #e2e8f0;
+  --game-panel-bg: rgba(255, 255, 255, 0.9);
+  --game-panel-border: rgba(15, 23, 42, 0.1);
+  --game-chip-bg: rgba(47, 91, 255, 0.1);
+  --game-chip-text: #1e293b;
   --border: #e5e7eb;
   --primary: #2f5bff;
   --primary-hover: #1e46e6;
@@ -25,6 +33,14 @@
   --surface-muted: #1c1f27;
   --text: #f3f4f6;
   --text-muted: #9ca3af;
+  --game-bg: linear-gradient(160deg, #111111 0%, #161b2e 58%, #1c2a5c 100%);
+  --game-text: #ffffff;
+  --game-topbar-bg: rgba(15, 23, 42, 0.35);
+  --game-topbar-border: rgba(255, 255, 255, 0.1);
+  --game-panel-bg: rgba(255, 255, 255, 0.08);
+  --game-panel-border: rgba(255, 255, 255, 0.12);
+  --game-chip-bg: rgba(255, 255, 255, 0.14);
+  --game-chip-text: #ffffff;
   --border: #262a35;
   --primary: #4f73ff;
   --primary-hover: #3b62ff;
@@ -655,8 +671,8 @@ textarea {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(160deg, #111111 0%, #161b2e 58%, #1c2a5c 100%);
-  color: #fff;
+  background: var(--game-bg);
+  color: var(--game-text);
 }
 
 .game-topbar {
@@ -665,8 +681,26 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(15, 23, 42, 0.35);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--game-topbar-bg);
+  border-bottom: 1px solid var(--game-topbar-border);
+  backdrop-filter: blur(8px);
+}
+
+.game-topbar-btn {
+  background: var(--game-chip-bg);
+  color: var(--game-chip-text);
+  border: 1px solid var(--game-panel-border);
+}
+
+.game-panel {
+  background: var(--game-panel-bg);
+  border: 1px solid var(--game-panel-border);
+  border-radius: 18px;
+}
+
+.game-pill {
+  background: var(--game-chip-bg);
+  color: var(--game-chip-text);
 }
 
 .lobby-layout {

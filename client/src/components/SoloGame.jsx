@@ -236,16 +236,14 @@ export default function SoloGame({ quiz, onExit }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
-            className="btn btn-sm"
-            style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}
+            className="btn btn-sm game-topbar-btn"
             onClick={toggleMute}
             title={muted ? 'Activar sonido' : 'Silenciar sonido'}
           >
             {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
           <button
-            className="btn btn-sm"
-            style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}
+            className="btn btn-sm game-topbar-btn"
             onClick={onExit}
           >
             <LogOut size={15} /> Salir
@@ -370,7 +368,8 @@ export default function SoloGame({ quiz, onExit }) {
             <div style={{ textAlign: 'center', flex: 1 }}>
               <span
                 style={{
-                  background: 'rgba(255,255,255,0.14)',
+                  background: 'var(--game-chip-bg)',
+                  color: 'var(--game-chip-text)',
                   padding: '6px 14px',
                   borderRadius: 999,
                   fontSize: 14,
@@ -510,17 +509,17 @@ export default function SoloGame({ quiz, onExit }) {
                 margin: '0 auto 24px',
               }}
             >
-              <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: 16, padding: 16 }}>
+              <div style={{ background: 'var(--game-panel-bg)', border: '1px solid var(--game-panel-border)', borderRadius: 16, padding: 16 }}>
                 <div style={{ fontSize: 12, opacity: 0.8 }}>Puntuación</div>
                 <div style={{ fontSize: 28, fontWeight: 800 }}>{score}</div>
               </div>
-              <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: 16, padding: 16 }}>
+              <div style={{ background: 'var(--game-panel-bg)', border: '1px solid var(--game-panel-border)', borderRadius: 16, padding: 16 }}>
                 <div style={{ fontSize: 12, opacity: 0.8 }}>Aciertos</div>
                 <div style={{ fontSize: 28, fontWeight: 800 }}>
                   {correctCount}/{questions.length} ({accuracy}%)
                 </div>
               </div>
-              <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: 16, padding: 16 }}>
+              <div style={{ background: 'var(--game-panel-bg)', border: '1px solid var(--game-panel-border)', borderRadius: 16, padding: 16 }}>
                 <div style={{ fontSize: 12, opacity: 0.8 }}>Mejor racha</div>
                 <div style={{ fontSize: 28, fontWeight: 800 }}>{bestStreak}</div>
               </div>
@@ -539,7 +538,7 @@ export default function SoloGame({ quiz, onExit }) {
                 <button
                   type="button"
                   className="btn btn-lg"
-                  style={{ background: 'rgba(255,255,255,0.18)', color: '#fff' }}
+                  style={{ background: 'var(--game-chip-bg)', color: 'var(--game-chip-text)', border: '1px solid var(--game-panel-border)' }}
                   onClick={() => setPhase('setup')}
                 >
                   <SlidersHorizontal size={18} /> Configurar

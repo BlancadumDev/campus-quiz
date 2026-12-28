@@ -294,14 +294,13 @@ export default function HostGame({ quizId, onExit }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
-            className="btn btn-sm"
-            style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}
+            className="btn btn-sm game-topbar-btn"
             onClick={toggleMute}
             title={muted ? 'Activar sonido' : 'Silenciar sonido'}
           >
             {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
-          <button className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }} onClick={handleExit}>
+          <button className="btn btn-sm game-topbar-btn" onClick={handleExit}>
             <LogOut size={15} /> Salir
           </button>
         </div>
@@ -359,7 +358,8 @@ export default function HostGame({ quizId, onExit }) {
 
             <div
               style={{
-                background: 'rgba(255,255,255,0.08)',
+                background: 'var(--game-panel-bg)',
+                border: '1px solid var(--game-panel-border)',
                 borderRadius: 20,
                 padding: 22,
               }}
@@ -444,7 +444,8 @@ export default function HostGame({ quizId, onExit }) {
         <div className="countdown-stage">
           <span
             style={{
-              background: 'rgba(255,255,255,0.16)',
+              background: 'var(--game-chip-bg)',
+              color: 'var(--game-chip-text)',
               padding: '7px 16px',
               borderRadius: 999,
               fontSize: 15,
@@ -481,7 +482,8 @@ export default function HostGame({ quizId, onExit }) {
             <div style={{ textAlign: 'center', flex: 1 }}>
               <span
                 style={{
-                  background: 'rgba(255,255,255,0.14)',
+                  background: 'var(--game-chip-bg)',
+                  color: 'var(--game-chip-text)',
                   padding: '6px 14px',
                   borderRadius: 999,
                   fontSize: 14,
@@ -499,7 +501,7 @@ export default function HostGame({ quizId, onExit }) {
               <div style={{ fontSize: 12, opacity: 0.78, marginBottom: 6 }}>respuestas</div>
               <button
                 className="btn btn-sm"
-                style={{ background: 'rgba(255,255,255,0.18)', color: '#fff' }}
+                style={{ background: 'var(--game-chip-bg)', color: 'var(--game-chip-text)', border: '1px solid var(--game-panel-border)' }}
                 onClick={handleEndQuestion}
               >
                 Mostrar resultado <SkipForward size={14} />
@@ -585,7 +587,7 @@ export default function HostGame({ quizId, onExit }) {
               </div>
             </div>
 
-            <div style={{ background: 'rgba(255,255,255,0.08)', borderRadius: 18, padding: 18 }}>
+            <div style={{ background: 'var(--game-panel-bg)', border: '1px solid var(--game-panel-border)', borderRadius: 18, padding: 18 }}>
               <h3 style={{ fontSize: 18, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Trophy size={18} color="#fbbf24" /> Clasificación
               </h3>
