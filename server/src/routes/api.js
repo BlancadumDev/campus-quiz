@@ -159,7 +159,7 @@ apiRouter.get('/quizzes/:id', requireAuth, (req, res) => {
   res.json(quiz);
 });
 
-function normalizeImportedQuestion(raw) {
+function normalizeImportedQuestion(raw, defaultCategory = '') {
   if (!raw || typeof raw !== 'object') return null;
   const text = String(raw.text ?? raw.question ?? '').trim();
   const rawOptions = Array.isArray(raw.options)
@@ -176,9 +176,30 @@ function normalizeImportedQuestion(raw) {
 
   const timeLimit = Number(raw.timeLimit ?? raw.time_limit ?? 20) || 20;
   const points = Number(raw.points ?? 1000) || 1000;
+  const category = String(raw.category ?? raw.eac ?? defaultCategory ?? '').trim();
 
   if (!text || options.filter(Boolean).length < 2) return null;
-  return { text, options, correctIndex, timeLimit, points };
+  return { text, options, correctIndex, timeLimit, points, ...(category ? { category } : {}) };
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function shuffleQuestionOptions(q) {
+  const tagged = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
+  const shuffled = shuffleArray(tagged);
+  const newCorrect = shuffled.findIndex((item) => item.isCorrect);
+  return {
+    ...q,
+    options: shuffled.map((item) => item.text),
+    correctIndex: newCorrect >= 0 ? newCorrect : 0,
+  };
 }
 
 function resolveOrCreateSubject({ subjectId, subjectName, ownerId }) {
@@ -228,8 +249,11 @@ apiRouter.post('/quizzes/import', requireAuth, (req, res) => {
       return;
     }
 
+    const defaultCategory = String(
+      rawQuiz.category ?? rawQuiz.eac ?? (Array.isArray(body) ? '' : body.category ?? body.eac ?? '')
+    ).trim();
     const questions = (Array.isArray(rawQuiz.questions) ? rawQuiz.questions : [])
-      .map(normalizeImportedQuestion)
+      .map((q) => normalizeImportedQuestion(q, defaultCategory))
       .filter(Boolean);
 
     if (questions.length === 0) {
@@ -279,6 +303,70 @@ apiRouter.post('/quizzes/import', requireAuth, (req, res) => {
     quizzes: imported,
     errors,
   });
+});
+
+apiRouter.post('/quizzes/mix', requireAuth, (req, res) => {
+  const ownerId = getOwnerId(req);
+  const {
+    subjectId,
+    categories = [],
+    limit = 0,
+    shuffleQuestions = true,
+    shuffleOptions = true,
+    title,
+  } = req.body || {};
+
+  const subject = subjectId ? quizRepository.getSubject(subjectId, ownerId) : null;
+  if (!subject) {
+    return res.status(400).json({ error: 'Debes seleccionar una asignatura válida.' });
+  }
+
+  const subjectQuizzes = quizRepository.listQuizzes(subjectId, ownerId);
+  const normalizedFilter = Array.isArray(categories)
+    ? categories.map((c) => String(c || '').trim().toLowerCase())
+    : [];
+
+  let pool = [];
+  for (const quiz of subjectQuizzes) {
+    for (const q of quiz.questions || []) {
+      const cat = String(q.category || '').trim();
+      const catKey = cat ? cat.toLowerCase() : '__none__';
+      if (normalizedFilter.length === 0 || normalizedFilter.includes(catKey)) {
+        pool.push({ ...q, id: undefined });
+      }
+    }
+  }
+
+  if (pool.length === 0) {
+    return res.status(400).json({ error: 'No hay preguntas disponibles con los filtros seleccionados.' });
+  }
+
+  if (shuffleQuestions) {
+    pool = shuffleArray(pool);
+  }
+  const maxCount = Number(limit) > 0 ? Math.min(pool.length, Math.floor(Number(limit))) : pool.length;
+  pool = pool.slice(0, maxCount);
+
+  if (shuffleOptions) {
+    pool = pool.map(shuffleQuestionOptions);
+  }
+
+  const catLabels =
+    normalizedFilter.length > 0
+      ? normalizedFilter.map((c) => (c === '__none__' ? 'Sin cat.' : c.toUpperCase())).join(' + ')
+      : 'Todas';
+  const generatedTitle =
+    String(title || '').trim() || `Mix ${subject.name} (${catLabels}) · ${pool.length} preg.`;
+
+  const created = quizRepository.createQuiz({
+    subjectId,
+    title: generatedTitle,
+    description: `Test aleatorio generado desde ${subject.name} (${catLabels}).`,
+    questions: pool,
+    ownerId,
+  });
+
+  res.status(201).json(created);
 });
 
 apiRouter.post('/quizzes', requireAuth, (req, res) => {

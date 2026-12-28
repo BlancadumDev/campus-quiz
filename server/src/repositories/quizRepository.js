@@ -260,6 +260,7 @@ class QuizRepository {
       const correctIndex = Math.min(3, Math.max(0, Number(q.correctIndex) || 0));
       const timeLimit = Math.min(120, Math.max(5, Number(q.timeLimit) || 20));
       const points = Math.min(2000, Math.max(100, Number(q.points) || 1000));
+      const category = String(q.category ?? q.eac ?? '').trim();
       return {
         id: q.id || crypto.randomUUID(),
         text: String(q.text || '').trim(),
@@ -267,6 +268,7 @@ class QuizRepository {
         correctIndex,
         timeLimit,
         points,
+        ...(category ? { category } : {}),
       };
     });
   }

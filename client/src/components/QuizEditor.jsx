@@ -7,6 +7,7 @@ function emptyQuestion() {
   return {
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
     text: '',
+    category: '',
     options: ['', '', '', ''],
     correctIndex: 0,
     timeLimit: 20,
@@ -169,7 +170,17 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <strong style={{ fontSize: 16 }}>Pregunta {qIdx + 1}</strong>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <label style={{ fontSize: 12, color: '#64748b', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  EAC:
+                  <input
+                    className="input"
+                    style={{ width: 92, padding: '6px 8px', fontSize: 13 }}
+                    placeholder="Ej. EAC1"
+                    value={q.category || ''}
+                    onChange={(e) => updateQuestion(qIdx, { category: e.target.value })}
+                  />
+                </label>
                 <label style={{ fontSize: 12, color: '#64748b', display: 'flex', alignItems: 'center', gap: 6 }}>
                   Tiempo:
                   <select

@@ -32,6 +32,7 @@ export const api = {
   getQuiz: (id) => request(`/quizzes/${id}`),
   createQuiz: (body) => request('/quizzes', { method: 'POST', body: JSON.stringify(body) }),
   importQuizzes: (body) => request('/quizzes/import', { method: 'POST', body: JSON.stringify(body) }),
+  mixQuizzes: (body) => request('/quizzes/mix', { method: 'POST', body: JSON.stringify(body) }),
   updateQuiz: (id, body) =>
     request(`/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteQuiz: (id) => request(`/quizzes/${id}`, { method: 'DELETE' }),

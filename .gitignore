@@ -12,6 +12,7 @@ server/src/data/db.json
 /app/
 /frontend/
 /data/
+/exports/
 /main*.py
 /kahoot.html
 /PURPOSE.md

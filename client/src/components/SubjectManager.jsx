@@ -15,6 +15,7 @@ import {
   Check,
   RefreshCw,
   GripVertical,
+  Shuffle,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { SUBJECT_COLORS } from '../constants.js';
@@ -33,6 +34,12 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
   const [rotatingToken, setRotatingToken] = useState(false);
   const [draggedSubjectId, setDraggedSubjectId] = useState(null);
   const [dragOverInfo, setDragOverInfo] = useState({ id: null, position: null });
+  const [showMixModal, setShowMixModal] = useState(false);
+  const [mixSubjectId, setMixSubjectId] = useState('');
+  const [mixCategories, setMixCategories] = useState([]);
+  const [mixLimit, setMixLimit] = useState('10');
+  const [mixShuffleOptions, setMixShuffleOptions] = useState(true);
+  const [mixing, setMixing] = useState(false);
 
   const [showSubjectForm, setShowSubjectForm] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -144,10 +151,12 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
   const handleDownloadTemplate = () => {
     const template = {
       subjectName: selectedSubject?.name || 'Digitalización',
-      title: 'Ejemplo: Repaso Tema 1',
+      eac: 'EAC1',
+      title: 'Ejemplo: Repaso EAC1',
       description: 'Test importado desde JSON',
       questions: [
         {
+          category: 'EAC1',
           text: '¿Qué protocolo se usa para páginas web seguras?',
           options: ['HTTP', 'HTTPS', 'FTP', 'SMTP'],
           correctIndex: 1,
@@ -155,6 +164,7 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
           points: 1000,
         },
         {
+          category: 'EAC1',
           text: '¿Cuál de estos es un formato de intercambio de datos ligero?',
           options: ['JSON', 'MP3', 'PNG', 'EXE'],
           correctIndex: 0,
@@ -250,6 +260,76 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
     }
   };
 
+  const openMixModal = () => {
+    const targetSubj =
+      selectedSubjectId !== 'all' ? selectedSubjectId : subjects[0]?.id || '';
+    setMixSubjectId(targetSubj);
+    setMixCategories([]);
+    setMixLimit('10');
+    setMixShuffleOptions(true);
+    setError('');
+    setShowMixModal(true);
+  };
+
+  const toggleMixCategory = (key) => {
+    setMixCategories((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const mixPoolStats = (() => {
+    const targetQuizzes = quizzes.filter((q) => q.subjectId === mixSubjectId);
+    const counts = new Map();
+    let total = 0;
+    for (const qz of targetQuizzes) {
+      for (const q of qz.questions || []) {
+        total += 1;
+        const cat = String(q.category || '').trim();
+        const key = cat ? cat.toLowerCase() : '__none__';
+        const label = cat || 'Sin categoría';
+        const prev = counts.get(key) || { key, label, count: 0 };
+        prev.count += 1;
+        counts.set(key, prev);
+      }
+    }
+    const categories = Array.from(counts.values()).sort((a, b) => a.label.localeCompare(b.label));
+    const available =
+      mixCategories.length === 0
+        ? total
+        : categories
+            .filter((c) => mixCategories.includes(c.key))
+            .reduce((acc, c) => acc + c.count, 0);
+    return { total, available, categories };
+  })();
+
+  const handleGenerateMix = async (andHost) => {
+    if (!mixSubjectId) return;
+    setMixing(true);
+    setError('');
+    try {
+      const limitNum = mixLimit === 'all' ? 0 : Number(mixLimit) || 0;
+      const created = await api.mixQuizzes({
+        subjectId: mixSubjectId,
+        categories: mixCategories,
+        limit: limitNum,
+        shuffleQuestions: true,
+        shuffleOptions: mixShuffleOptions,
+      });
+      setShowMixModal(false);
+      await loadData();
+      if (andHost) {
+        onHostQuiz(created.id);
+      } else {
+        setSelectedSubjectId(mixSubjectId);
+        setNotice(`Mix creado: "${created.title}".`);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setMixing(false);
+    }
+  };
+
   const filteredQuizzes =
     selectedSubjectId === 'all'
       ? quizzes
@@ -305,6 +385,15 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
           <button
             type="button"
             className="btn btn-secondary"
+            onClick={openMixModal}
+            disabled={quizzes.length === 0}
+            title="Mezclar preguntas aleatorias de una asignatura o EAC"
+          >
+            <Shuffle size={16} /> Mezclar
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
             onClick={handleImportClick}
             disabled={importing}
           >
@@ -319,6 +408,125 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
           </button>
         </div>
       </div>
+
+      {showMixModal && (
+        <div
+          className="card"
+          style={{
+            marginBottom: 16,
+            padding: 20,
+            border: '1.5px solid #c7d2fe',
+            background: '#f8faff',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Shuffle size={18} color="#4f46e5" />
+              <strong style={{ fontSize: 16 }}>Generar test aleatorio</strong>
+            </div>
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowMixModal(false)}>
+              <X size={15} />
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: 12, marginBottom: 14 }}>
+            <div className="field">
+              <label>Asignatura</label>
+              <select
+                className="select"
+                value={mixSubjectId}
+                onChange={(e) => {
+                  setMixSubjectId(e.target.value);
+                  setMixCategories([]);
+                }}
+              >
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label>Nº de preguntas</label>
+              <select
+                className="select"
+                value={mixLimit}
+                onChange={(e) => setMixLimit(e.target.value)}
+              >
+                <option value="5">5 preguntas</option>
+                <option value="10">10 preguntas</option>
+                <option value="15">15 preguntas</option>
+                <option value="20">20 preguntas</option>
+                <option value="all">Todas ({mixPoolStats.available})</option>
+              </select>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: '#334155' }}>
+              Filtrar por EAC / categoría (sin marcar = todas · {mixPoolStats.available} disponibles)
+            </div>
+            {mixPoolStats.categories.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>
+                No hay preguntas en esta asignatura todavía.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${mixCategories.length === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setMixCategories([])}
+                >
+                  Todas ({mixPoolStats.total})
+                </button>
+                {mixPoolStats.categories.map((cat) => {
+                  const active = mixCategories.includes(cat.key);
+                  return (
+                    <button
+                      type="button"
+                      key={cat.key}
+                      className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => toggleMixCategory(cat.key)}
+                    >
+                      {cat.label} ({cat.count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 16, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={mixShuffleOptions}
+              onChange={(e) => setMixShuffleOptions(e.target.checked)}
+            />
+            Mezclar también el orden de las opciones (A/B/C/D)
+          </label>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={mixing || mixPoolStats.available === 0}
+              onClick={() => handleGenerateMix(true)}
+            >
+              <Play size={15} /> {mixing ? 'Generando...' : 'Mezclar y presentar en vivo'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={mixing || mixPoolStats.available === 0}
+              onClick={() => handleGenerateMix(false)}
+            >
+              Solo guardar en la asignatura
+            </button>
+          </div>
+        </div>
+      )}
 
       {showApiPanel && user?.apiToken && (
         <div className="card" style={{ marginBottom: 16, padding: 18 }}>
@@ -578,12 +786,29 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
                         gap: 8,
                       }}
                     >
-                      <span
-                        className="badge"
-                        style={{ background: `${subjColor}1a`, color: subjColor }}
-                      >
-                        {quiz.subject?.name || 'Sin asignatura'}
-                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                        <span
+                          className="badge"
+                          style={{ background: `${subjColor}1a`, color: subjColor }}
+                        >
+                          {quiz.subject?.name || 'Sin asignatura'}
+                        </span>
+                        {Array.from(
+                          new Set(
+                            (quiz.questions || [])
+                              .map((q) => String(q.category || '').trim())
+                              .filter(Boolean)
+                          )
+                        ).map((cat) => (
+                          <span
+                            key={cat}
+                            className="badge"
+                            style={{ background: '#f1f5f9', color: '#334155' }}
+                          >
+                            {cat}
+                          </span>
+                        ))}
+                      </div>
                       <div style={{ display: 'flex', gap: 2 }}>
                         <button
                           className="btn btn-ghost icon-btn"
