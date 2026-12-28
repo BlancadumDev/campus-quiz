@@ -13,6 +13,9 @@ export const config = {
   authMode: process.env.AUTH_MODE || 'local',
   authSecret: process.env.AUTH_SECRET || '',
   inviteCode: process.env.INVITE_CODE || '',
+  publicUrl: process.env.PUBLIC_URL || '',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   sessionCookieName: 'cq_session',
 };
 

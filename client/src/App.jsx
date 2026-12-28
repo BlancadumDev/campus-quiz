@@ -52,6 +52,7 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('local');
   const [inviteRequired, setInviteRequired] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [user, setUser] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -90,11 +91,13 @@ export default function App() {
       .then((res) => {
         setAuthMode(res.authMode || 'local');
         setInviteRequired(Boolean(res.inviteRequired));
+        setGoogleEnabled(Boolean(res.googleEnabled));
         setUser(res.user || null);
       })
       .catch((err) => {
         if (err?.data?.authMode) setAuthMode(err.data.authMode);
         setInviteRequired(Boolean(err?.data?.inviteRequired));
+        setGoogleEnabled(Boolean(err?.data?.googleEnabled));
         setUser(null);
       })
       .finally(() => {
@@ -296,6 +299,11 @@ export default function App() {
         {requiresLoginForView && needsAuth && authChecked && (
           <AuthGate
             inviteRequired={inviteRequired}
+            googleEnabled={googleEnabled}
+            nextPath={
+              pendingRedirect ||
+              (view !== 'login' ? window.location.pathname + window.location.search : '/tests')
+            }
             onAuthenticated={(loggedUser) => {
               setUser(loggedUser);
               const nextPath =

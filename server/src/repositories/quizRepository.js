@@ -105,13 +105,14 @@ class QuizRepository {
     return this.data.users.find((u) => u.apiToken === token) || null;
   }
 
-  createUser({ name, email, passwordHash }) {
+  createUser({ name, email, passwordHash, googleId = null }) {
     const isFirstUser = this.data.users.length === 0;
     const user = {
       id: crypto.randomUUID(),
       name: String(name || '').trim(),
       email: String(email || '').trim().toLowerCase(),
       passwordHash,
+      ...(googleId ? { googleId } : {}),
       apiToken: generateApiToken(),
       friendInviteCode: `fr_${crypto.randomBytes(12).toString('hex')}`,
       totalScore: 0,
@@ -132,6 +133,25 @@ class QuizRepository {
 
     this._persist();
     return user;
+  }
+
+  findOrCreateGoogleUser({ googleId, name, email }) {
+    const byGoogle = this.data.users.find((u) => u.googleId && u.googleId === googleId);
+    if (byGoogle) return byGoogle;
+
+    const byEmail = this.getUserByEmail(email);
+    if (byEmail) {
+      byEmail.googleId = googleId;
+      this._persist();
+      return byEmail;
+    }
+
+    return this.createUser({
+      name: name || String(email).split('@')[0],
+      email,
+      passwordHash: null,
+      googleId,
+    });
   }
 
   rotateApiToken(userId) {
