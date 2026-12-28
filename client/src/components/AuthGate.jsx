@@ -75,6 +75,19 @@ export default function AuthGate({
           <img
             src="/brand/campusquiz-icono-claro.svg"
             alt="CampusQuiz"
+            className="logo-light"
+            style={{
+              margin: '0 auto 12px',
+              width: 52,
+              height: 52,
+              borderRadius: 14,
+              display: 'block',
+            }}
+          />
+          <img
+            src="/brand/campusquiz-icono-oscuro.svg"
+            alt="CampusQuiz"
+            className="logo-dark"
             style={{
               margin: '0 auto 12px',
               width: 52,

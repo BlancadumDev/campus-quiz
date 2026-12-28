@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users, Sun, Moon } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
@@ -58,6 +58,26 @@ export default function App() {
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [user, setUser] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('campusquiz_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('campusquiz_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   const navigate = useCallback((path, { replace = false } = {}) => {
     setMenuOpen(false);
@@ -224,7 +244,13 @@ export default function App() {
             <img
               src="/brand/campusquiz-icono-claro.svg"
               alt="CampusQuiz"
-              className="brand-badge"
+              className="brand-badge logo-light"
+              style={{ objectFit: 'cover', background: 'transparent', padding: 0 }}
+            />
+            <img
+              src="/brand/campusquiz-icono-oscuro.svg"
+              alt="CampusQuiz"
+              className="brand-badge logo-dark"
               style={{ objectFit: 'cover', background: 'transparent', padding: 0 }}
             />
             <span className="brand-text">CampusQuiz</span>
@@ -285,6 +311,15 @@ export default function App() {
                 <LogOut size={14} /> {user.name}
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
           </nav>
         </div>
       </header>
@@ -352,6 +387,7 @@ export default function App() {
       </main>
 
       <footer
+        className="site-footer"
         style={{
           borderTop: '1px solid var(--border)',
           background: 'rgba(255, 255, 255, 0.72)',
