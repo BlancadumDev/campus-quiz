@@ -325,8 +325,14 @@ export function setupGameSocket(io) {
     // ---- Jugador ----
 
     socket.on('player:join', ({ pin, name, playerId: incomingPlayerId }, callback) => {
+      const authUser = resolveUserFromHeaders(socket.handshake?.headers);
+      if (config.authMode !== 'open' && !authUser) {
+        if (callback) callback({ error: 'Debes iniciar sesión o registrarte para jugar.' });
+        return;
+      }
+
       const cleanPin = String(pin || '').trim();
-      const cleanName = String(name || '').trim().slice(0, 20);
+      const cleanName = String(name || authUser?.name || '').trim().slice(0, 20);
 
       if (!cleanPin) {
         if (callback) callback({ error: 'Introduce el código PIN.' });

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, QrCode, Trophy, ArrowRight, Sparkles } from 'lucide-react';
 
-export default function Home({ initialPin = '', onJoin, onManage }) {
+export default function Home({ initialPin = '', isAuthenticated = false, onJoin, onManage, onGuide }) {
   const [pin, setPin] = useState(initialPin);
   const [error, setError] = useState('');
 
@@ -49,6 +49,14 @@ export default function Home({ initialPin = '', onJoin, onManage }) {
             <button className="btn btn-lg" style={{ background: '#fff', color: '#312e81' }} onClick={onManage}>
               Crear o lanzar un test <ArrowRight size={18} />
             </button>
+            <button
+              type="button"
+              className="btn btn-lg"
+              style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', border: '1px solid rgba(255,255,255,0.28)' }}
+              onClick={onGuide}
+            >
+              Ver guía paso a paso
+            </button>
           </div>
         </div>
 
@@ -83,6 +91,11 @@ export default function Home({ initialPin = '', onJoin, onManage }) {
           <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }}>
             Entrar al juego
           </button>
+          {!isAuthenticated && (
+            <p style={{ margin: '10px 0 0', fontSize: 12, color: '#64748b', textAlign: 'center' }}>
+              Para jugar necesitarás iniciar sesión o crear una cuenta.
+            </p>
+          )}
         </form>
       </section>
 

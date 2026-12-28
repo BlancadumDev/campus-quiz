@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut, LogIn } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn, BookOpen } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
 import HostGame from './components/HostGame.jsx';
 import PlayerGame from './components/PlayerGame.jsx';
 import AuthGate from './components/AuthGate.jsx';
+import ReadmeGuide from './components/ReadmeGuide.jsx';
 import { api } from './api.js';
 
 export default function App() {
-  const [view, setView] = useState('home'); // home | manage | editor | host | player
+  const [view, setView] = useState('home'); // home | guide | manage | editor | host | player
+  const [pendingView, setPendingView] = useState('manage');
   const [initialPin, setInitialPin] = useState('');
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [activeSubjectId, setActiveSubjectId] = useState(null);
@@ -20,7 +22,7 @@ export default function App() {
   const [inviteRequired, setInviteRequired] = useState(false);
   const [user, setUser] = useState(null);
 
-  // Si alguien escanea el QR (?pin=123456), abrimos directo la pantalla de unirse
+  // Si alguien escanea el QR (?pin=123456), abrimos directo la pantalla de unirse con el PIN
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const pinFromUrl = params.get('pin');
@@ -56,7 +58,17 @@ export default function App() {
 
   const handleJoinFromHome = (pin) => {
     setInitialPin(pin);
+    if (authMode !== 'open' && !user) {
+      setPendingView('player');
+    }
     setView('player');
+  };
+
+  const handleOpenManage = () => {
+    if (authMode !== 'open' && !user) {
+      setPendingView('manage');
+    }
+    setView('manage');
   };
 
   const handleHostQuiz = (quizId) => {
@@ -77,6 +89,8 @@ export default function App() {
   };
 
   const needsAuth = authMode !== 'open' && !user;
+  const requiresLoginForView =
+    view === 'manage' || view === 'editor' || view === 'host' || view === 'player';
 
   if (view === 'host' && hostingQuizId && !needsAuth) {
     return (
@@ -90,10 +104,11 @@ export default function App() {
     );
   }
 
-  if (view === 'player') {
+  if (view === 'player' && !needsAuth) {
     return (
       <PlayerGame
         initialPin={initialPin}
+        defaultName={user?.name || ''}
         onExit={() => {
           window.history.replaceState({}, '', window.location.pathname);
           setView('home');
@@ -120,16 +135,19 @@ export default function App() {
               <Play size={15} /> Unirse
             </button>
             <button
+              className={`btn btn-sm ${view === 'guide' ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setView('guide')}
+            >
+              <BookOpen size={15} /> Guía
+            </button>
+            <button
               className={`btn btn-sm ${view === 'manage' || view === 'editor' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setView('manage')}
+              onClick={handleOpenManage}
             >
               <LayoutGrid size={15} /> Mis Tests
             </button>
             {authMode !== 'open' && !user && authChecked && (
-              <button
-                className="btn btn-sm btn-secondary"
-                onClick={() => setView('manage')}
-              >
+              <button className="btn btn-sm btn-secondary" onClick={handleOpenManage}>
                 <LogIn size={14} /> Entrar / Registrarse
               </button>
             )}
@@ -150,17 +168,23 @@ export default function App() {
         {view === 'home' && (
           <Home
             initialPin={initialPin}
+            isAuthenticated={Boolean(user) || authMode === 'open'}
             onJoin={handleJoinFromHome}
-            onManage={() => setView('manage')}
+            onManage={handleOpenManage}
+            onGuide={() => setView('guide')}
           />
         )}
 
-        {(view === 'manage' || view === 'editor' || view === 'host') && needsAuth && authChecked && (
+        {view === 'guide' && (
+          <ReadmeGuide onGoHome={() => setView('home')} onGoManage={handleOpenManage} />
+        )}
+
+        {requiresLoginForView && needsAuth && authChecked && (
           <AuthGate
             inviteRequired={inviteRequired}
             onAuthenticated={(loggedUser) => {
               setUser(loggedUser);
-              setView('manage');
+              setView(pendingView === 'player' && initialPin ? 'player' : 'manage');
             }}
           />
         )}

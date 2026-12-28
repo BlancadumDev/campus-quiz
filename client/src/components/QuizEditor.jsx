@@ -126,7 +126,7 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
       )}
 
       <div className="card" style={{ marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 14 }}>
+        <div className="grid-editor-meta">
           <div className="field">
             <label>Título del test</label>
             <input

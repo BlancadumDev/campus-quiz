@@ -429,7 +429,7 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px', gap: 12, marginBottom: 14 }}>
+          <div className="grid-mix-top">
             <div className="field">
               <label>Asignatura</label>
               <select

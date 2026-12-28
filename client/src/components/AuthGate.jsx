@@ -74,10 +74,10 @@ export default function AuthGate({ onAuthenticated, inviteRequired = false }) {
             Q
           </div>
           <h1 style={{ fontSize: 24, marginBottom: 4 }}>
-            {mode === 'login' ? 'Acceso de anfitrión' : 'Crear cuenta segura'}
+            {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta segura'}
           </h1>
           <p style={{ color: '#64748b', fontSize: 13, margin: 0 }}>
-            Los alumnos no necesitan cuenta: entran solo con PIN.
+            Inicia sesión o regístrate para jugar, crear o importar tests.
           </p>
         </div>
 

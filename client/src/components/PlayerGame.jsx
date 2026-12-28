@@ -43,7 +43,7 @@ function getOrCreatePlayerId(savedSession) {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-export default function PlayerGame({ initialPin = '', onExit }) {
+export default function PlayerGame({ initialPin = '', defaultName = '', onExit }) {
   const socketRef = useRef(null);
   const lastCountdownTickRef = useRef(null);
   const savedSessionRef = useRef(loadSession());
@@ -51,7 +51,7 @@ export default function PlayerGame({ initialPin = '', onExit }) {
 
   const [phase, setPhase] = useState('join'); // join | waiting | countdown | question | answered | result | finished | closed
   const [pin, setPin] = useState(initialPin || savedSessionRef.current?.pin || '');
-  const [name, setName] = useState(savedSessionRef.current?.name || '');
+  const [name, setName] = useState(savedSessionRef.current?.name || defaultName || '');
   const [error, setError] = useState('');
   const [muted, setMutedState] = useState(() => isMuted());
   const [playerInfo, setPlayerInfo] = useState(null);
