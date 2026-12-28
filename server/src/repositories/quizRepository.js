@@ -13,7 +13,7 @@ import { generateApiToken } from '../auth/authUtils.js';
 class QuizRepository {
   constructor(filePath) {
     this.filePath = filePath;
-    this.data = { users: [], subjects: [], quizzes: [], meta: {} };
+    this.data = { users: [], subjects: [], quizzes: [], friendRequests: [], meta: {} };
     this._ensureLoaded();
   }
 
@@ -29,6 +29,7 @@ class QuizRepository {
         users: [],
         subjects: seed.subjects || [],
         quizzes: seed.quizzes || [],
+        friendRequests: [],
         meta: { authSecret: crypto.randomBytes(32).toString('hex') },
       };
       this._persist();
@@ -41,6 +42,7 @@ class QuizRepository {
       if (!Array.isArray(this.data.users)) this.data.users = [];
       if (!Array.isArray(this.data.subjects)) this.data.subjects = [];
       if (!Array.isArray(this.data.quizzes)) this.data.quizzes = [];
+      if (!Array.isArray(this.data.friendRequests)) this.data.friendRequests = [];
       if (!this.data.meta || typeof this.data.meta !== 'object') this.data.meta = {};
       if (!this.data.meta.authSecret) {
         this.data.meta.authSecret = crypto.randomBytes(32).toString('hex');
@@ -52,6 +54,7 @@ class QuizRepository {
         users: [],
         subjects: seed.subjects || [],
         quizzes: seed.quizzes || [],
+        friendRequests: [],
         meta: { authSecret: crypto.randomBytes(32).toString('hex') },
       };
       this._persist();
@@ -318,6 +321,127 @@ class QuizRepository {
     this.data.quizzes.splice(idx, 1);
     this._persist();
     return true;
+  }
+
+  // ---- Amigos ----
+
+  sanitizePublicUser(user) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    };
+  }
+
+  listFriendsAndRequests(userId) {
+    const reqs = this.data.friendRequests || [];
+    const friends = [];
+    const incoming = [];
+    const outgoing = [];
+
+    for (const r of reqs) {
+      if (r.status === 'accepted') {
+        const otherId = r.fromUserId === userId ? r.toUserId : r.toUserId === userId ? r.fromUserId : null;
+        if (!otherId) continue;
+        const other = this.getUserById(otherId);
+        if (!other) continue;
+        friends.push({
+          ...this.sanitizePublicUser(other),
+          since: r.updatedAt || r.createdAt,
+        });
+      } else if (r.status === 'pending') {
+        if (r.toUserId === userId) {
+          const from = this.getUserById(r.fromUserId);
+          if (from) {
+            incoming.push({
+              id: r.id,
+              user: this.sanitizePublicUser(from),
+              createdAt: r.createdAt,
+            });
+          }
+        } else if (r.fromUserId === userId) {
+          const to = this.getUserById(r.toUserId);
+          if (to) {
+            outgoing.push({
+              id: r.id,
+              user: this.sanitizePublicUser(to),
+              createdAt: r.createdAt,
+            });
+          }
+        }
+      }
+    }
+
+    return { friends, incoming, outgoing };
+  }
+
+  sendFriendRequest(fromUserId, targetEmail) {
+    const target = this.getUserByEmail(targetEmail);
+    if (!target) return { error: 'No existe ningún usuario registrado con ese email.', status: 404 };
+    if (target.id === fromUserId) return { error: 'No puedes añadirte a ti mismo.', status: 400 };
+
+    const existing = (this.data.friendRequests || []).find(
+      (r) =>
+        (r.fromUserId === fromUserId && r.toUserId === target.id) ||
+        (r.fromUserId === target.id && r.toUserId === fromUserId)
+    );
+
+    if (existing) {
+      if (existing.status === 'accepted') {
+        return { error: 'Ya sois amigos.', status: 409 };
+      }
+      if (existing.status === 'pending') {
+        return { error: 'Ya hay una solicitud pendiente con ese usuario.', status: 409 };
+      }
+      // Reabrir solicitud previamente rechazada
+      existing.fromUserId = fromUserId;
+      existing.toUserId = target.id;
+      existing.status = 'pending';
+      existing.updatedAt = new Date().toISOString();
+      this._persist();
+      return { request: existing, target: this.sanitizePublicUser(target) };
+    }
+
+    const now = new Date().toISOString();
+    const request = {
+      id: crypto.randomUUID(),
+      fromUserId,
+      toUserId: target.id,
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.friendRequests.push(request);
+    this._persist();
+    return { request, target: this.sanitizePublicUser(target) };
+  }
+
+  respondFriendRequest(requestId, userId, action) {
+    const req = (this.data.friendRequests || []).find((r) => r.id === requestId);
+    if (!req) return { error: 'Solicitud no encontrada.', status: 404 };
+    if (req.toUserId !== userId) return { error: 'No tienes permiso para responder esta solicitud.', status: 403 };
+    if (req.status !== 'pending') return { error: 'Esta solicitud ya fue respondida.', status: 400 };
+
+    req.status = action === 'accept' ? 'accepted' : 'rejected';
+    req.updatedAt = new Date().toISOString();
+    this._persist();
+    return { request: req };
+  }
+
+  removeFriend(userId, friendUserId) {
+    const before = (this.data.friendRequests || []).length;
+    this.data.friendRequests = (this.data.friendRequests || []).filter(
+      (r) =>
+        !(
+          r.status === 'accepted' &&
+          ((r.fromUserId === userId && r.toUserId === friendUserId) ||
+            (r.fromUserId === friendUserId && r.toUserId === userId))
+        )
+    );
+    const removed = this.data.friendRequests.length < before;
+    if (removed) this._persist();
+    return removed;
   }
 }
 

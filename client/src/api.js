@@ -37,4 +37,10 @@ export const api = {
   updateQuiz: (id, body) =>
     request(`/quizzes/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteQuiz: (id) => request(`/quizzes/${id}`, { method: 'DELETE' }),
+  listFriends: () => request('/friends'),
+  sendFriendRequest: (email) =>
+    request('/friends/request', { method: 'POST', body: JSON.stringify({ email }) }),
+  respondFriendRequest: (id, action) =>
+    request(`/friends/requests/${id}/respond`, { method: 'POST', body: JSON.stringify({ action }) }),
+  removeFriend: (friendId) => request(`/friends/${friendId}`, { method: 'DELETE' }),
 };

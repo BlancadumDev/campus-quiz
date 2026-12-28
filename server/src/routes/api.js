@@ -3,6 +3,7 @@ import { getLocalIp, config } from '../config.js';
 import { authRouter } from './authRoutes.js';
 import { subjectRouter } from './subjectRoutes.js';
 import { quizRouter } from './quizRoutes.js';
+import { friendRouter } from './friendRoutes.js';
 
 export const apiRouter = express.Router();
 
@@ -24,3 +25,4 @@ apiRouter.get('/network-info', (req, res) => {
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/subjects', subjectRouter);
 apiRouter.use('/quizzes', quizRouter);
+apiRouter.use('/friends', friendRouter);

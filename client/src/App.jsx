@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
@@ -8,6 +8,7 @@ import PlayerGame from './components/PlayerGame.jsx';
 import SoloGame from './components/SoloGame.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ReadmeGuide from './components/ReadmeGuide.jsx';
+import FriendsPage from './components/FriendsPage.jsx';
 import { api } from './api.js';
 
 function parseRoute(pathname, search) {
@@ -19,6 +20,7 @@ function parseRoute(pathname, search) {
   if (path === '/entrar' || path === '/login' || path === '/registro') return { view: 'login', pin };
   if (path === '/tests') return { view: 'manage', pin };
   if (path === '/tests/nuevo') return { view: 'editor', quizId: null, pin };
+  if (path === '/amigos') return { view: 'friends', pin };
   if (path === '/jugar') return { view: 'player', pin };
 
   const editMatch = path.match(/^\/tests\/([^/]+)\/editar$/);
@@ -170,6 +172,7 @@ export default function App() {
     view === 'host' ||
     view === 'player' ||
     view === 'solo' ||
+    view === 'friends' ||
     view === 'login';
 
   if (view === 'host' && hostingQuizId && !needsAuth) {
@@ -246,6 +249,14 @@ export default function App() {
             >
               <LayoutGrid size={15} /> Mis Tests
             </button>
+            {user && authMode !== 'open' && (
+              <button
+                className={`btn btn-sm ${view === 'friends' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => navigate('/amigos')}
+              >
+                <Users size={15} /> Amigos
+              </button>
+            )}
             {authMode !== 'open' && !user && authChecked && (
               <button
                 className={`btn btn-sm ${view === 'login' ? 'btn-primary' : 'btn-secondary'}`}
@@ -306,6 +317,8 @@ export default function App() {
             onSoloQuiz={handleSoloQuiz}
           />
         )}
+
+        {view === 'friends' && !needsAuth && <FriendsPage />}
 
         {view === 'editor' && !needsAuth && (
           <QuizEditor
