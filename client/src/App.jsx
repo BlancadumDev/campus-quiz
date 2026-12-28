@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { LayoutGrid, Play, LogOut, LogIn, BookOpen } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
@@ -10,28 +10,74 @@ import AuthGate from './components/AuthGate.jsx';
 import ReadmeGuide from './components/ReadmeGuide.jsx';
 import { api } from './api.js';
 
+function parseRoute(pathname, search) {
+  const path = (pathname || '/').replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(search || '');
+  const pin = (params.get('pin') || '').replace(/\D/g, '').slice(0, 6);
+
+  if (path === '/guia' || path === '/readme') return { view: 'guide', pin };
+  if (path === '/entrar' || path === '/login' || path === '/registro') return { view: 'login', pin };
+  if (path === '/tests') return { view: 'manage', pin };
+  if (path === '/tests/nuevo') return { view: 'editor', quizId: null, pin };
+  if (path === '/jugar') return { view: 'player', pin };
+
+  const editMatch = path.match(/^\/tests\/([^/]+)\/editar$/);
+  if (editMatch) return { view: 'editor', quizId: decodeURIComponent(editMatch[1]), pin };
+
+  const hostMatch = path.match(/^\/en-vivo\/([^/]+)$/);
+  if (hostMatch) return { view: 'host', quizId: decodeURIComponent(hostMatch[1]), pin };
+
+  const soloMatch = path.match(/^\/practicar\/([^/]+)$/);
+  if (soloMatch) return { view: 'solo', quizId: decodeURIComponent(soloMatch[1]), pin };
+
+  return { view: 'home', pin };
+}
+
 export default function App() {
-  const [view, setView] = useState('home'); // home | guide | manage | editor | host | player
-  const [pendingView, setPendingView] = useState('manage');
-  const [initialPin, setInitialPin] = useState('');
+  const initialRoute = parseRoute(window.location.pathname, window.location.search);
+
+  const [view, setView] = useState(initialRoute.view);
+  const [initialPin, setInitialPin] = useState(initialRoute.pin);
   const [editingQuiz, setEditingQuiz] = useState(null);
+  const [pendingQuizId, setPendingQuizId] = useState(initialRoute.quizId || null);
   const [activeSubjectId, setActiveSubjectId] = useState(null);
-  const [hostingQuizId, setHostingQuizId] = useState(null);
+  const [hostingQuizId, setHostingQuizId] = useState(
+    initialRoute.view === 'host' ? initialRoute.quizId : null
+  );
   const [soloQuiz, setSoloQuiz] = useState(null);
+  const [pendingRedirect, setPendingRedirect] = useState(null);
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('local');
   const [inviteRequired, setInviteRequired] = useState(false);
   const [user, setUser] = useState(null);
 
-  // Si alguien escanea el QR (?pin=123456), abrimos directo la pantalla de unirse con el PIN
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const pinFromUrl = params.get('pin');
-    if (pinFromUrl) {
-      setInitialPin(pinFromUrl.replace(/\D/g, '').slice(0, 6));
-      setView('home');
+  const navigate = useCallback((path, { replace = false } = {}) => {
+    const url = new URL(path, window.location.origin);
+    if (replace) {
+      window.history.replaceState({}, '', url.pathname + url.search);
+    } else if (window.location.pathname + window.location.search !== url.pathname + url.search) {
+      window.history.pushState({}, '', url.pathname + url.search);
     }
+
+    const next = parseRoute(url.pathname, url.search);
+    setView(next.view);
+    if (next.pin) setInitialPin(next.pin);
+    if (next.view === 'host') setHostingQuizId(next.quizId || null);
+    if (next.view === 'editor' || next.view === 'solo') setPendingQuizId(next.quizId || null);
+  }, []);
+
+  // Soporte para botones Atrás / Adelante del navegador
+  useEffect(() => {
+    const onPopState = () => {
+      const next = parseRoute(window.location.pathname, window.location.search);
+      setView(next.view);
+      setInitialPin(next.pin);
+      if (next.view === 'host') setHostingQuizId(next.quizId || null);
+      if (next.view === 'editor' || next.view === 'solo') setPendingQuizId(next.quizId || null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
@@ -52,64 +98,77 @@ export default function App() {
       });
   }, []);
 
+  const needsAuth = authMode !== 'open' && !user;
+
+  // Si alguien entra directo por URL a /tests/:id/editar o /practicar/:id, cargamos el test
+  useEffect(() => {
+    if (!authChecked || needsAuth || !pendingQuizId) return;
+    if (view === 'editor' && editingQuiz?.id !== pendingQuizId) {
+      api
+        .getQuiz(pendingQuizId)
+        .then((q) => setEditingQuiz(q))
+        .catch(() => navigate('/tests', { replace: true }));
+    } else if (view === 'solo' && soloQuiz?.id !== pendingQuizId) {
+      api
+        .getQuiz(pendingQuizId)
+        .then((q) => setSoloQuiz(q))
+        .catch(() => navigate('/tests', { replace: true }));
+    }
+  }, [authChecked, needsAuth, pendingQuizId, view, editingQuiz, soloQuiz, navigate]);
+
   const handleLogout = async () => {
     await api.logout().catch(() => {});
     setUser(null);
-    setView('home');
+    setSoloQuiz(null);
+    setEditingQuiz(null);
+    setHostingQuizId(null);
+    navigate('/');
   };
 
   const handleJoinFromHome = (pin) => {
     setInitialPin(pin);
-    if (authMode !== 'open' && !user) {
-      setPendingView('player');
-    }
-    setView('player');
+    const target = `/jugar?pin=${encodeURIComponent(pin)}`;
+    if (needsAuth) setPendingRedirect(target);
+    navigate(target);
   };
 
   const handleOpenManage = () => {
-    if (authMode !== 'open' && !user) {
-      setPendingView('manage');
-    }
-    setView('manage');
+    if (needsAuth) setPendingRedirect('/tests');
+    navigate('/tests');
   };
 
   const handleHostQuiz = (quizId) => {
     setHostingQuizId(quizId);
-    setView('host');
+    navigate(`/en-vivo/${encodeURIComponent(quizId)}`);
   };
 
   const handleSoloQuiz = (quiz) => {
     setSoloQuiz(quiz);
-    setView('solo');
+    setPendingQuizId(quiz.id);
+    navigate(`/practicar/${encodeURIComponent(quiz.id)}`);
   };
 
   const handleCreateQuiz = (subjectId) => {
     setActiveSubjectId(subjectId || null);
     setEditingQuiz(null);
-    setView('editor');
+    setPendingQuizId(null);
+    navigate('/tests/nuevo');
   };
 
   const handleEditQuiz = (quiz) => {
     setActiveSubjectId(quiz.subjectId);
     setEditingQuiz(quiz);
-    setView('editor');
+    setPendingQuizId(quiz.id);
+    navigate(`/tests/${encodeURIComponent(quiz.id)}/editar`);
   };
 
-  const needsAuth = authMode !== 'open' && !user;
   const requiresLoginForView =
-    view === 'manage' || view === 'editor' || view === 'host' || view === 'player' || view === 'solo';
-
-  if (view === 'solo' && soloQuiz && !needsAuth) {
-    return (
-      <SoloGame
-        quiz={soloQuiz}
-        onExit={() => {
-          setSoloQuiz(null);
-          setView('manage');
-        }}
-      />
-    );
-  }
+    view === 'manage' ||
+    view === 'editor' ||
+    view === 'host' ||
+    view === 'player' ||
+    view === 'solo' ||
+    view === 'login';
 
   if (view === 'host' && hostingQuizId && !needsAuth) {
     return (
@@ -117,7 +176,20 @@ export default function App() {
         quizId={hostingQuizId}
         onExit={() => {
           setHostingQuizId(null);
-          setView('manage');
+          navigate('/tests');
+        }}
+      />
+    );
+  }
+
+  if (view === 'solo' && soloQuiz && !needsAuth) {
+    return (
+      <SoloGame
+        quiz={soloQuiz}
+        onExit={() => {
+          setSoloQuiz(null);
+          setPendingQuizId(null);
+          navigate('/tests');
         }}
       />
     );
@@ -128,10 +200,7 @@ export default function App() {
       <PlayerGame
         initialPin={initialPin}
         defaultName={user?.name || ''}
-        onExit={() => {
-          window.history.replaceState({}, '', window.location.pathname);
-          setView('home');
-        }}
+        onExit={() => navigate('/')}
       />
     );
   }
@@ -140,7 +209,7 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-inner">
-          <button className="brand" onClick={() => setView('home')}>
+          <button className="brand" onClick={() => navigate('/')}>
             <span className="brand-badge">Q</span>
             <span className="brand-text">CampusQuiz</span>
             <span className="brand-pill">BETA</span>
@@ -149,13 +218,13 @@ export default function App() {
           <nav style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               className={`btn btn-sm ${view === 'home' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setView('home')}
+              onClick={() => navigate('/')}
             >
               <Play size={15} /> Unirse
             </button>
             <button
               className={`btn btn-sm ${view === 'guide' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setView('guide')}
+              onClick={() => navigate('/guia')}
             >
               <BookOpen size={15} /> Guía
             </button>
@@ -166,7 +235,10 @@ export default function App() {
               <LayoutGrid size={15} /> Mis Tests
             </button>
             {authMode !== 'open' && !user && authChecked && (
-              <button className="btn btn-sm btn-secondary" onClick={handleOpenManage}>
+              <button
+                className={`btn btn-sm ${view === 'login' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => navigate('/entrar')}
+              >
                 <LogIn size={14} /> Entrar / Registrarse
               </button>
             )}
@@ -190,12 +262,12 @@ export default function App() {
             isAuthenticated={Boolean(user) || authMode === 'open'}
             onJoin={handleJoinFromHome}
             onManage={handleOpenManage}
-            onGuide={() => setView('guide')}
+            onGuide={() => navigate('/guia')}
           />
         )}
 
         {view === 'guide' && (
-          <ReadmeGuide onGoHome={() => setView('home')} onGoManage={handleOpenManage} />
+          <ReadmeGuide onGoHome={() => navigate('/')} onGoManage={handleOpenManage} />
         )}
 
         {requiresLoginForView && needsAuth && authChecked && (
@@ -203,7 +275,11 @@ export default function App() {
             inviteRequired={inviteRequired}
             onAuthenticated={(loggedUser) => {
               setUser(loggedUser);
-              setView(pendingView === 'player' && initialPin ? 'player' : 'manage');
+              const nextPath =
+                pendingRedirect ||
+                (view !== 'login' ? window.location.pathname + window.location.search : '/tests');
+              setPendingRedirect(null);
+              navigate(nextPath, { replace: true });
             }}
           />
         )}
@@ -221,10 +297,11 @@ export default function App() {
 
         {view === 'editor' && !needsAuth && (
           <QuizEditor
+            key={editingQuiz?.id || 'new'}
             quiz={editingQuiz}
             defaultSubjectId={activeSubjectId}
-            onCancel={() => setView('manage')}
-            onSaved={() => setView('manage')}
+            onCancel={() => navigate('/tests')}
+            onSaved={() => navigate('/tests')}
           />
         )}
       </main>
