@@ -1,3 +1,5 @@
+import { config } from '../config.js';
+import { resolveUserFromHeaders } from '../auth/authAdapter.js';
 import { quizRepository } from '../repositories/quizRepository.js';
 
 const AVATAR_COLORS = [
@@ -206,7 +208,14 @@ export function setupGameSocket(io) {
     // ---- Anfitrión ----
 
     socket.on('host:create_room', ({ quizId }, callback) => {
-      const quiz = quizRepository.getQuiz(quizId);
+      const hostUser = resolveUserFromHeaders(socket.handshake?.headers);
+      if (config.authMode !== 'open' && !hostUser) {
+        const err = { error: 'Debes iniciar sesión para presentar un test.' };
+        if (callback) callback(err);
+        return;
+      }
+      const ownerId = config.authMode === 'open' ? null : hostUser.id;
+      const quiz = quizRepository.getQuiz(quizId, ownerId);
       if (!quiz) {
         const err = { error: 'No se encontró el test seleccionado.' };
         if (callback) callback(err);

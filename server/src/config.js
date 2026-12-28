@@ -9,8 +9,10 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN || '*',
   dataFile: process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json'),
   clientDist: path.join(__dirname, '..', '..', 'client', 'dist'),
-  // Preparado para futura integración con el campus (ej. 'local', 'sso', 'lti')
-  authMode: process.env.AUTH_MODE || 'open',
+  // Modos: 'local' (login + registro + API token) o 'open' (sin login)
+  authMode: process.env.AUTH_MODE || 'local',
+  authSecret: process.env.AUTH_SECRET || '',
+  sessionCookieName: 'cq_session',
 };
 
 /**

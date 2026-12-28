@@ -10,11 +10,15 @@ import {
   X,
   Upload,
   Download,
+  KeyRound,
+  Copy,
+  Check,
+  RefreshCw,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { SUBJECT_COLORS } from '../constants.js';
 
-export default function SubjectManager({ onCreateQuiz, onEditQuiz, onHostQuiz }) {
+export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEditQuiz, onHostQuiz }) {
   const fileInputRef = useRef(null);
   const [subjects, setSubjects] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
@@ -23,6 +27,9 @@ export default function SubjectManager({ onCreateQuiz, onEditQuiz, onHostQuiz })
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [importing, setImporting] = useState(false);
+  const [showApiPanel, setShowApiPanel] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+  const [rotatingToken, setRotatingToken] = useState(false);
 
   const [showSubjectForm, setShowSubjectForm] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -162,6 +169,30 @@ export default function SubjectManager({ onCreateQuiz, onEditQuiz, onHostQuiz })
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyToken = () => {
+    if (!user?.apiToken) return;
+    navigator.clipboard?.writeText(user.apiToken).then(() => {
+      setCopiedToken(true);
+      setTimeout(() => setCopiedToken(false), 1800);
+    });
+  };
+
+  const handleRotateToken = async () => {
+    if (!window.confirm('¿Regenerar el API Token? El token anterior dejará de funcionar.')) return;
+    setRotatingToken(true);
+    try {
+      const res = await api.rotateApiToken();
+      if (onUserUpdated && user) {
+        onUserUpdated({ ...user, apiToken: res.apiToken });
+      }
+      setNotice('API Token regenerado.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRotatingToken(false);
+    }
+  };
+
   const filteredQuizzes =
     selectedSubjectId === 'all'
       ? quizzes
@@ -196,6 +227,16 @@ export default function SubjectManager({ onCreateQuiz, onEditQuiz, onHostQuiz })
             style={{ display: 'none' }}
             onChange={handleFileChange}
           />
+          {user?.apiToken && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowApiPanel((v) => !v)}
+              title="Ver API Token para subir JSON automáticamente"
+            >
+              <KeyRound size={16} /> API Token
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary"
@@ -221,6 +262,58 @@ export default function SubjectManager({ onCreateQuiz, onEditQuiz, onHostQuiz })
           </button>
         </div>
       </div>
+
+      {showApiPanel && user?.apiToken && (
+        <div className="card" style={{ marginBottom: 16, padding: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>API Token para importar tests automáticamente</strong>
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowApiPanel(false)}>
+              <X size={15} />
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+            <code
+              style={{
+                flex: 1,
+                minWidth: 220,
+                background: '#f1f5f9',
+                padding: '8px 12px',
+                borderRadius: 8,
+                fontSize: 12,
+                wordBreak: 'break-all',
+              }}
+            >
+              {user.apiToken}
+            </code>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyToken}>
+              {copiedToken ? <Check size={14} /> : <Copy size={14} />}
+              {copiedToken ? 'Copiado' : 'Copiar'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleRotateToken}
+              disabled={rotatingToken}
+            >
+              <RefreshCw size={14} /> Regenerar
+            </button>
+          </div>
+          <pre
+            style={{
+              margin: 0,
+              background: '#0f172a',
+              color: '#e2e8f0',
+              padding: 12,
+              borderRadius: 10,
+              fontSize: 12,
+              overflowX: 'auto',
+            }}
+          >{`curl -X POST ${window.location.origin}/api/quizzes/import \\
+  -H "Authorization: Bearer ${user.apiToken}" \\
+  -H "Content-Type: application/json" \\
+  -d @mi-test.json`}</pre>
+        </div>
+      )}
 
       {notice && (
         <div

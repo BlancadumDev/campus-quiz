@@ -1,10 +1,16 @@
 import express from 'express';
 import { getLocalIp, config } from '../config.js';
 import { quizRepository } from '../repositories/quizRepository.js';
+import { requireAuth, setSessionCookie, clearSessionCookie } from '../auth/authAdapter.js';
+import { hashPassword, verifyPassword } from '../auth/authUtils.js';
 
 export const apiRouter = express.Router();
 
-// Info del servidor para que el anfitrión construya la URL del código QR en red local
+function getOwnerId(req) {
+  return config.authMode === 'open' ? null : req.user?.id || null;
+}
+
+// Info pública del servidor
 apiRouter.get('/health', (_req, res) => {
   res.json({
     ok: true,
@@ -19,46 +25,125 @@ apiRouter.get('/network-info', (req, res) => {
   res.json({ localIp, port });
 });
 
-// ---- Asignaturas ----
+// ---- Autenticación ----
 
-apiRouter.get('/subjects', (_req, res) => {
-  res.json(quizRepository.listSubjects());
+apiRouter.get('/auth/me', (req, res) => {
+  if (config.authMode === 'open') {
+    return res.json({ authMode: 'open', user: req.user });
+  }
+  if (!req.user) {
+    return res.status(401).json({ error: 'No hay sesión activa.', authMode: config.authMode });
+  }
+  res.json({ authMode: config.authMode, user: req.user });
 });
 
-apiRouter.post('/subjects', (req, res) => {
+apiRouter.post('/auth/register', (req, res) => {
+  const { name, email, password } = req.body || {};
+  const cleanName = String(name || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPassword = String(password || '');
+
+  if (!cleanName || cleanName.length < 2) {
+    return res.status(400).json({ error: 'Introduce tu nombre (mínimo 2 caracteres).' });
+  }
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ error: 'Introduce un email válido.' });
+  }
+  if (cleanPassword.length < 6) {
+    return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
+  }
+  if (quizRepository.getUserByEmail(cleanEmail)) {
+    return res.status(409).json({ error: 'Ya existe una cuenta con ese email.' });
+  }
+
+  const user = quizRepository.createUser({
+    name: cleanName,
+    email: cleanEmail,
+    passwordHash: hashPassword(cleanPassword),
+  });
+  setSessionCookie(req, res, user);
+  res.status(201).json({ user: quizRepository.sanitizeUser(user) });
+});
+
+apiRouter.post('/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPassword = String(password || '');
+
+  if (!cleanEmail || !cleanPassword) {
+    return res.status(400).json({ error: 'Introduce email y contraseña.' });
+  }
+
+  const user = quizRepository.getUserByEmail(cleanEmail);
+  if (!user || !verifyPassword(cleanPassword, user.passwordHash)) {
+    return res.status(401).json({ error: 'Email o contraseña incorrectos.' });
+  }
+
+  setSessionCookie(req, res, user);
+  res.json({ user: quizRepository.sanitizeUser(user) });
+});
+
+apiRouter.post('/auth/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+apiRouter.post('/auth/token/rotate', requireAuth, (req, res) => {
+  if (config.authMode === 'open') {
+    return res.status(400).json({ error: 'No disponible en modo abierto.' });
+  }
+  const apiToken = quizRepository.rotateApiToken(req.user.id);
+  if (!apiToken) {
+    return res.status(404).json({ error: 'Usuario no encontrado.' });
+  }
+  res.json({ apiToken });
+});
+
+// ---- Asignaturas (protegidas) ----
+
+apiRouter.get('/subjects', requireAuth, (req, res) => {
+  res.json(quizRepository.listSubjects(getOwnerId(req)));
+});
+
+apiRouter.post('/subjects', requireAuth, (req, res) => {
   const { name, color, description } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'El nombre de la asignatura es obligatorio.' });
   }
-  const created = quizRepository.createSubject({ name, color, description });
+  const created = quizRepository.createSubject({
+    name,
+    color,
+    description,
+    ownerId: getOwnerId(req),
+  });
   res.status(201).json(created);
 });
 
-apiRouter.put('/subjects/:id', (req, res) => {
-  const updated = quizRepository.updateSubject(req.params.id, req.body || {});
+apiRouter.put('/subjects/:id', requireAuth, (req, res) => {
+  const updated = quizRepository.updateSubject(req.params.id, req.body || {}, getOwnerId(req));
   if (!updated) {
     return res.status(404).json({ error: 'Asignatura no encontrada.' });
   }
   res.json(updated);
 });
 
-apiRouter.delete('/subjects/:id', (req, res) => {
-  const ok = quizRepository.deleteSubject(req.params.id);
+apiRouter.delete('/subjects/:id', requireAuth, (req, res) => {
+  const ok = quizRepository.deleteSubject(req.params.id, getOwnerId(req));
   if (!ok) {
     return res.status(404).json({ error: 'Asignatura no encontrada.' });
   }
   res.json({ ok: true });
 });
 
-// ---- Quizzes ----
+// ---- Quizzes (protegidos) ----
 
-apiRouter.get('/quizzes', (req, res) => {
+apiRouter.get('/quizzes', requireAuth, (req, res) => {
   const subjectId = req.query.subjectId ? String(req.query.subjectId) : null;
-  res.json(quizRepository.listQuizzes(subjectId));
+  res.json(quizRepository.listQuizzes(subjectId, getOwnerId(req)));
 });
 
-apiRouter.get('/quizzes/:id', (req, res) => {
-  const quiz = quizRepository.getQuiz(req.params.id);
+apiRouter.get('/quizzes/:id', requireAuth, (req, res) => {
+  const quiz = quizRepository.getQuiz(req.params.id, getOwnerId(req));
   if (!quiz) {
     return res.status(404).json({ error: 'Test no encontrado.' });
   }
@@ -87,23 +172,24 @@ function normalizeImportedQuestion(raw) {
   return { text, options, correctIndex, timeLimit, points };
 }
 
-function resolveOrCreateSubject({ subjectId, subjectName }) {
-  if (subjectId && quizRepository.getSubject(subjectId)) {
+function resolveOrCreateSubject({ subjectId, subjectName, ownerId }) {
+  if (subjectId && quizRepository.getSubject(subjectId, ownerId)) {
     return subjectId;
   }
   const cleanName = String(subjectName || '').trim();
   if (cleanName) {
     const existing = quizRepository
-      .listSubjects()
+      .listSubjects(ownerId)
       .find((s) => s.name.toLowerCase() === cleanName.toLowerCase());
     if (existing) return existing.id;
-    const created = quizRepository.createSubject({ name: cleanName });
+    const created = quizRepository.createSubject({ name: cleanName, ownerId });
     return created.id;
   }
   return null;
 }
 
-apiRouter.post('/quizzes/import', (req, res) => {
+apiRouter.post('/quizzes/import', requireAuth, (req, res) => {
+  const ownerId = getOwnerId(req);
   const body = req.body;
   if (!body || (typeof body !== 'object' && !Array.isArray(body))) {
     return res.status(400).json({ error: 'El JSON debe ser un test, un array de tests o { quizzes: [...] }.' });
@@ -144,11 +230,15 @@ apiRouter.post('/quizzes/import', (req, res) => {
 
     let resolvedSubjectId = resolveOrCreateSubject({
       subjectId: rawQuiz.subjectId || defaultSubjectId,
-      subjectName: rawQuiz.subjectName || (typeof rawQuiz.subject === 'string' ? rawQuiz.subject : null) || defaultSubjectName,
+      subjectName:
+        rawQuiz.subjectName ||
+        (typeof rawQuiz.subject === 'string' ? rawQuiz.subject : null) ||
+        defaultSubjectName,
+      ownerId,
     });
 
     if (!resolvedSubjectId) {
-      const firstSubject = quizRepository.listSubjects()[0];
+      const firstSubject = quizRepository.listSubjects(ownerId)[0];
       resolvedSubjectId = firstSubject?.id || null;
     }
 
@@ -162,6 +252,7 @@ apiRouter.post('/quizzes/import', (req, res) => {
       title,
       description: String(rawQuiz.description || '').trim(),
       questions,
+      ownerId,
     });
     imported.push(created);
   });
@@ -181,41 +272,43 @@ apiRouter.post('/quizzes/import', (req, res) => {
   });
 });
 
-apiRouter.post('/quizzes', (req, res) => {
+apiRouter.post('/quizzes', requireAuth, (req, res) => {
+  const ownerId = getOwnerId(req);
   const { subjectId, title, description, questions } = req.body || {};
   if (!title || !String(title).trim()) {
     return res.status(400).json({ error: 'El título del test es obligatorio.' });
   }
-  if (!subjectId || !quizRepository.getSubject(subjectId)) {
+  if (!subjectId || !quizRepository.getSubject(subjectId, ownerId)) {
     return res.status(400).json({ error: 'Debes seleccionar una asignatura válida.' });
   }
   if (!Array.isArray(questions) || questions.length === 0) {
     return res.status(400).json({ error: 'El test debe tener al menos una pregunta.' });
   }
-  const created = quizRepository.createQuiz({ subjectId, title, description, questions });
+  const created = quizRepository.createQuiz({ subjectId, title, description, questions, ownerId });
   res.status(201).json(created);
 });
 
-apiRouter.put('/quizzes/:id', (req, res) => {
+apiRouter.put('/quizzes/:id', requireAuth, (req, res) => {
+  const ownerId = getOwnerId(req);
   const { title, subjectId, questions } = req.body || {};
   if (title !== undefined && !String(title).trim()) {
     return res.status(400).json({ error: 'El título del test es obligatorio.' });
   }
-  if (subjectId !== undefined && !quizRepository.getSubject(subjectId)) {
+  if (subjectId !== undefined && !quizRepository.getSubject(subjectId, ownerId)) {
     return res.status(400).json({ error: 'Asignatura inválida.' });
   }
   if (questions !== undefined && (!Array.isArray(questions) || questions.length === 0)) {
     return res.status(400).json({ error: 'El test debe tener al menos una pregunta.' });
   }
-  const updated = quizRepository.updateQuiz(req.params.id, req.body || {});
+  const updated = quizRepository.updateQuiz(req.params.id, req.body || {}, ownerId);
   if (!updated) {
     return res.status(404).json({ error: 'Test no encontrado.' });
   }
   res.json(updated);
 });
 
-apiRouter.delete('/quizzes/:id', (req, res) => {
-  const ok = quizRepository.deleteQuiz(req.params.id);
+apiRouter.delete('/quizzes/:id', requireAuth, (req, res) => {
+  const ok = quizRepository.deleteQuiz(req.params.id, getOwnerId(req));
   if (!ok) {
     return res.status(404).json({ error: 'Test no encontrado.' });
   }

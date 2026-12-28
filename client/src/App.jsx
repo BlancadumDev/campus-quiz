@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { LayoutGrid, Play } from 'lucide-react';
+import { LayoutGrid, Play, LogOut } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
 import HostGame from './components/HostGame.jsx';
 import PlayerGame from './components/PlayerGame.jsx';
+import AuthGate from './components/AuthGate.jsx';
+import { api } from './api.js';
 
 export default function App() {
   const [view, setView] = useState('home'); // home | manage | editor | host | player
@@ -12,6 +14,10 @@ export default function App() {
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [activeSubjectId, setActiveSubjectId] = useState(null);
   const [hostingQuizId, setHostingQuizId] = useState(null);
+
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authMode, setAuthMode] = useState('local');
+  const [user, setUser] = useState(null);
 
   // Si alguien escanea el QR (?pin=123456), abrimos directo la pantalla de unirse
   useEffect(() => {
@@ -22,6 +28,27 @@ export default function App() {
       setView('home');
     }
   }, []);
+
+  useEffect(() => {
+    api
+      .me()
+      .then((res) => {
+        setAuthMode(res.authMode || 'local');
+        setUser(res.user || null);
+      })
+      .catch(() => {
+        setUser(null);
+      })
+      .finally(() => {
+        setAuthChecked(true);
+      });
+  }, []);
+
+  const handleLogout = async () => {
+    await api.logout().catch(() => {});
+    setUser(null);
+    setView('home');
+  };
 
   const handleJoinFromHome = (pin) => {
     setInitialPin(pin);
@@ -45,7 +72,9 @@ export default function App() {
     setView('editor');
   };
 
-  if (view === 'host' && hostingQuizId) {
+  const needsAuth = authMode !== 'open' && !user;
+
+  if (view === 'host' && hostingQuizId && !needsAuth) {
     return (
       <HostGame
         quizId={hostingQuizId}
@@ -79,7 +108,7 @@ export default function App() {
             <span className="brand-pill">BETA</span>
           </button>
 
-          <nav style={{ display: 'flex', gap: 8 }}>
+          <nav style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               className={`btn btn-sm ${view === 'home' ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => setView('home')}
@@ -92,6 +121,15 @@ export default function App() {
             >
               <LayoutGrid size={15} /> Mis Tests
             </button>
+            {user && authMode !== 'open' && (
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={handleLogout}
+                title={`Cerrar sesión (${user.email})`}
+              >
+                <LogOut size={14} /> {user.name}
+              </button>
+            )}
           </nav>
         </div>
       </header>
@@ -105,15 +143,26 @@ export default function App() {
           />
         )}
 
-        {view === 'manage' && (
+        {(view === 'manage' || view === 'editor' || view === 'host') && needsAuth && authChecked && (
+          <AuthGate
+            onAuthenticated={(loggedUser) => {
+              setUser(loggedUser);
+              setView('manage');
+            }}
+          />
+        )}
+
+        {view === 'manage' && !needsAuth && (
           <SubjectManager
+            user={user}
+            onUserUpdated={setUser}
             onCreateQuiz={handleCreateQuiz}
             onEditQuiz={handleEditQuiz}
             onHostQuiz={handleHostQuiz}
           />
         )}
 
-        {view === 'editor' && (
+        {view === 'editor' && !needsAuth && (
           <QuizEditor
             quiz={editingQuiz}
             defaultSubjectId={activeSubjectId}

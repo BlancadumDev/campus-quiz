@@ -6,6 +6,7 @@ export function getSocket() {
   if (!socketInstance) {
     socketInstance = io({
       transports: ['websocket', 'polling'],
+      withCredentials: true,
       autoConnect: true,
     });
   }

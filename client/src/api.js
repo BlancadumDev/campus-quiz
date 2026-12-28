@@ -1,17 +1,25 @@
 async function request(path, options = {}) {
   const res = await fetch(`/api${path}`, {
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Error ${res.status}`);
+    const err = new Error(data.error || `Error ${res.status}`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
 
 export const api = {
   getNetworkInfo: () => request('/network-info'),
+  me: () => request('/auth/me'),
+  login: (body) => request('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  register: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  rotateApiToken: () => request('/auth/token/rotate', { method: 'POST' }),
   listSubjects: () => request('/subjects'),
   createSubject: (body) => request('/subjects', { method: 'POST', body: JSON.stringify(body) }),
   updateSubject: (id, body) =>
