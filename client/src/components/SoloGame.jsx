@@ -173,7 +173,16 @@ export default function SoloGame({ quiz, onExit }) {
     const nextIdx = index + 1;
     if (nextIdx >= questions.length) {
       playPodiumReveal(1);
-      api.recordMyScore(score, 'solo').catch(() => {});
+      api
+        .recordMyScore(score, 'solo', {
+          quizId: quiz?.id || null,
+          quizTitle: quiz?.title || 'Práctica individual',
+          subjectName: quiz?.subject?.name || '',
+          correctCount: answers.filter((a) => a.isCorrect).length,
+          totalQuestions: questions.length,
+          bestStreak,
+        })
+        .catch(() => {});
       setPhase('finished');
     } else {
       setSelectedIndex(null);

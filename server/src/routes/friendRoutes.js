@@ -27,11 +27,28 @@ friendRouter.get('/', (req, res) => {
   });
 });
 
+friendRouter.get('/dashboard', (req, res) => {
+  const userId = ensureLocalUser(req, res);
+  if (!userId) return;
+  const dashboard = quizRepository.getUserDashboard(userId);
+  if (!dashboard) {
+    return res.status(404).json({ error: 'Usuario no encontrado.' });
+  }
+  res.json(dashboard);
+});
+
 friendRouter.post('/score', (req, res) => {
   const userId = ensureLocalUser(req, res);
   if (!userId) return;
   const mode = req.body?.mode === 'group' ? 'group' : 'solo';
-  const result = quizRepository.recordUserScore(userId, req.body?.score, mode);
+  const result = quizRepository.recordUserScore(userId, req.body?.score, mode, {
+    quizId: req.body?.quizId || null,
+    quizTitle: req.body?.quizTitle || '',
+    subjectName: req.body?.subjectName || '',
+    correctCount: req.body?.correctCount,
+    totalQuestions: req.body?.totalQuestions,
+    bestStreak: req.body?.bestStreak,
+  });
   if (!result) {
     return res.status(404).json({ error: 'Usuario no encontrado.' });
   }

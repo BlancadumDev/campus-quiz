@@ -196,7 +196,14 @@ export function setupGameSocket(io) {
     const leaderboard = getLeaderboard(room);
     for (const player of room.players.values()) {
       if (player.userId && config.authMode !== 'open') {
-        quizRepository.recordUserScore(player.userId, player.score, 'group');
+        quizRepository.recordUserScore(player.userId, player.score, 'group', {
+          quizId: room.quiz.id || null,
+          quizTitle: room.quiz.title || 'Partida en equipo',
+          subjectName: room.quiz.subject?.name || '',
+          correctCount: player.correctCount || 0,
+          totalQuestions: room.quiz.questions?.length || 0,
+          bestStreak: player.streak || 0,
+        });
       }
     }
     room.lastFinalData = {

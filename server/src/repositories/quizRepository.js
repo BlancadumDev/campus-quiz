@@ -16,7 +16,7 @@ const SCORE_SCALE_VERSION = 2;
 class QuizRepository {
   constructor(filePath) {
     this.filePath = filePath;
-    this.data = { users: [], subjects: [], quizzes: [], friendRequests: [], meta: {} };
+    this.data = { users: [], subjects: [], quizzes: [], friendRequests: [], history: [], meta: {} };
     this._ensureLoaded();
   }
 
@@ -46,6 +46,7 @@ class QuizRepository {
       if (!Array.isArray(this.data.subjects)) this.data.subjects = [];
       if (!Array.isArray(this.data.quizzes)) this.data.quizzes = [];
       if (!Array.isArray(this.data.friendRequests)) this.data.friendRequests = [];
+      if (!Array.isArray(this.data.history)) this.data.history = [];
       if (!this.data.meta || typeof this.data.meta !== 'object') this.data.meta = {};
       if (!this.data.meta.authSecret) {
         this.data.meta.authSecret = crypto.randomBytes(32).toString('hex');
@@ -466,7 +467,7 @@ class QuizRepository {
     };
   }
 
-  recordUserScore(userId, points, mode = 'solo') {
+  recordUserScore(userId, points, mode = 'solo', details = {}) {
     if (!userId) return null;
     const user = this.getUserById(userId);
     if (!user) return null;
@@ -482,8 +483,69 @@ class QuizRepository {
     }
     user.totalScore = (Number(user.soloScore) || 0) + (Number(user.groupScore) || 0);
     user.gamesPlayed = (Number(user.soloGames) || 0) + (Number(user.groupGames) || 0);
+
+    if (!Array.isArray(this.data.history)) this.data.history = [];
+    this.data.history.push({
+      id: crypto.randomUUID(),
+      userId,
+      mode: target,
+      score: safePoints,
+      quizId: details?.quizId || null,
+      quizTitle: String(details?.quizTitle || 'Partida').slice(0, 120),
+      subjectName: String(details?.subjectName || '').slice(0, 80),
+      correctCount: Math.max(0, Math.round(Number(details?.correctCount) || 0)),
+      totalQuestions: Math.max(0, Math.round(Number(details?.totalQuestions) || 0)),
+      bestStreak: Math.max(0, Math.round(Number(details?.bestStreak) || 0)),
+      playedAt: new Date().toISOString(),
+    });
+    // Mantener como máximo las últimas 200 entradas del usuario
+    const userEntries = this.data.history.filter((h) => h.userId === userId);
+    if (userEntries.length > 200) {
+      const dropIds = new Set(userEntries.slice(0, userEntries.length - 200).map((h) => h.id));
+      this.data.history = this.data.history.filter((h) => !dropIds.has(h.id));
+    }
+
     this._persist();
     return this.sanitizePublicUser(user);
+  }
+
+  getUserDashboard(userId) {
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    const me = this.sanitizePublicUser(user);
+    const { friends } = this.listFriendsAndRequests(userId);
+    const history = (this.data.history || [])
+      .filter((h) => h.userId === userId)
+      .sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt))
+      .slice(0, 50);
+
+    const soloHistory = history.filter((h) => h.mode === 'solo');
+    const groupHistory = history.filter((h) => h.mode === 'group');
+    const totalCorrect = history.reduce((sum, h) => sum + (Number(h.correctCount) || 0), 0);
+    const totalQuestions = history.reduce((sum, h) => sum + (Number(h.totalQuestions) || 0), 0);
+    const bestStreak = history.reduce((max, h) => Math.max(max, Number(h.bestStreak) || 0), 0);
+
+    const avg = (arr) =>
+      arr.length > 0 ? Math.round(arr.reduce((s, h) => s + (Number(h.score) || 0), 0) / arr.length) : 0;
+    const best = (arr) =>
+      arr.length > 0 ? Math.max(...arr.map((h) => Number(h.score) || 0)) : 0;
+
+    return {
+      me,
+      friends,
+      history,
+      stats: {
+        totalGames: me.gamesPlayed,
+        soloGames: me.soloGames,
+        groupGames: me.groupGames,
+        avgAccuracy: totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0,
+        avgSoloScore: avg(soloHistory),
+        avgGroupScore: avg(groupHistory),
+        bestSoloScore: best(soloHistory),
+        bestGroupScore: best(groupHistory),
+        bestStreak,
+      },
+    };
   }
 
   listFriendsAndRequests(userId) {

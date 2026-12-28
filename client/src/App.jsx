@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users, Sun, Moon, Share2 } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X, Users, Sun, Moon, Share2, BarChart3 } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
@@ -9,6 +9,7 @@ import SoloGame from './components/SoloGame.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ReadmeGuide from './components/ReadmeGuide.jsx';
 import FriendsPage from './components/FriendsPage.jsx';
+import DashboardPage from './components/DashboardPage.jsx';
 import LegalPage from './components/LegalPage.jsx';
 import { api } from './api.js';
 
@@ -24,6 +25,7 @@ function parseRoute(pathname, search) {
   if (path === '/tests') return { view: 'manage', pin };
   if (path === '/tests/nuevo') return { view: 'editor', quizId: null, pin };
   if (path === '/amigos') return { view: 'friends', pin };
+  if (path === '/panel' || path === '/dashboard' || path === '/estadisticas') return { view: 'dashboard', pin };
   if (path === '/jugar') return { view: 'player', pin };
 
   const editMatch = path.match(/^\/tests\/([^/]+)\/editar$/);
@@ -304,12 +306,20 @@ export default function App() {
               <LayoutGrid size={15} /> Mis Tests
             </button>
             {user && authMode !== 'open' && (
-              <button
-                className={`btn btn-sm ${view === 'friends' ? 'btn-primary' : 'btn-ghost'}`}
-                onClick={() => navigate('/amigos')}
-              >
-                <Users size={15} /> Amigos
-              </button>
+              <>
+                <button
+                  className={`btn btn-sm ${view === 'dashboard' ? 'btn-primary' : 'btn-ghost'}`}
+                  onClick={() => navigate('/panel')}
+                >
+                  <BarChart3 size={15} /> Panel
+                </button>
+                <button
+                  className={`btn btn-sm ${view === 'friends' ? 'btn-primary' : 'btn-ghost'}`}
+                  onClick={() => navigate('/amigos')}
+                >
+                  <Users size={15} /> Amigos
+                </button>
+              </>
             )}
             {authMode !== 'open' && !user && authChecked && (
               <button
@@ -391,6 +401,13 @@ export default function App() {
         )}
 
         {view === 'friends' && !needsAuth && <FriendsPage user={user} />}
+
+        {view === 'dashboard' && !needsAuth && (
+          <DashboardPage
+            onGoTests={() => navigate('/tests')}
+            onGoFriends={() => navigate('/amigos')}
+          />
+        )}
 
         {view === 'editor' && !needsAuth && (
           <QuizEditor
