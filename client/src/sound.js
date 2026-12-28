@@ -99,15 +99,37 @@ export function playTimeUp() {
 
 export function playPodiumReveal(place) {
   if (place === 3) {
-    playTone(392, 0.14, 'triangle', 0.12, 0);
-    playTone(493.88, 0.2, 'triangle', 0.12, 0.1);
+    playTone(392.0, 0.12, 'triangle', 0.12, 0);
+    playTone(493.88, 0.12, 'triangle', 0.12, 0.1);
+    playTone(587.33, 0.28, 'triangle', 0.13, 0.2);
   } else if (place === 2) {
-    playTone(440, 0.14, 'triangle', 0.13, 0);
-    playTone(554.37, 0.22, 'triangle', 0.13, 0.1);
+    playTone(440.0, 0.12, 'triangle', 0.13, 0);
+    playTone(554.37, 0.12, 'triangle', 0.13, 0.1);
+    playTone(659.25, 0.3, 'triangle', 0.14, 0.2);
   } else if (place === 1) {
-    playTone(523.25, 0.14, 'triangle', 0.14, 0);
-    playTone(659.25, 0.14, 'triangle', 0.14, 0.09);
-    playTone(783.99, 0.14, 'triangle', 0.15, 0.18);
-    playTone(1046.5, 0.45, 'triangle', 0.16, 0.27);
+    // Fanfarria festiva de victoria (~2.4 s) con melodía y acorde final brillante
+    const melody = [
+      { f: 523.25, d: 0.11, t: 0.0 },   // Do5
+      { f: 659.25, d: 0.11, t: 0.11 },  // Mi5
+      { f: 783.99, d: 0.11, t: 0.22 },  // Sol5
+      { f: 1046.5, d: 0.24, t: 0.33 },  // Do6
+      { f: 783.99, d: 0.12, t: 0.58 },  // Sol5
+      { f: 1046.5, d: 0.16, t: 0.72 },  // Do6
+      { f: 1174.66, d: 0.14, t: 0.90 }, // Re6
+      { f: 1318.51, d: 0.18, t: 1.05 }, // Mi6
+      { f: 1567.98, d: 0.22, t: 1.24 }, // Sol6
+      { f: 1046.5, d: 0.85, t: 1.5 },   // Do6 final largo
+    ];
+    for (const n of melody) {
+      playTone(n.f, n.d, 'triangle', 0.14, n.t);
+      playTone(n.f * 0.5, n.d * 0.9, 'sine', 0.07, n.t);
+    }
+    // Acorde final brillante (Do mayor) + bajo cálido
+    playTone(261.63, 0.9, 'sine', 0.1, 1.5);
+    playTone(523.25, 0.9, 'triangle', 0.11, 1.5);
+    playTone(659.25, 0.9, 'triangle', 0.11, 1.5);
+    playTone(783.99, 0.9, 'triangle', 0.11, 1.5);
+    playTone(1318.51, 0.95, 'sine', 0.09, 1.52);
+    playTone(1567.98, 1.0, 'sine', 0.07, 1.56);
   }
 }
