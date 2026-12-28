@@ -81,17 +81,7 @@ export default function AuthGate({ onAuthenticated, inviteRequired = false }) {
           </p>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 6,
-            background: '#f1f5f9',
-            padding: 4,
-            borderRadius: 12,
-            marginBottom: 18,
-          }}
-        >
+        <div className="auth-tabs">
           <button
             type="button"
             className={`btn btn-sm ${mode === 'login' ? 'btn-primary' : 'btn-ghost'}`}

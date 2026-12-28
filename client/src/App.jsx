@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LayoutGrid, Play, LogOut, LogIn, BookOpen } from 'lucide-react';
+import { LayoutGrid, Play, LogOut, LogIn, BookOpen, Menu, X } from 'lucide-react';
 import Home from './components/Home.jsx';
 import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
@@ -51,8 +51,10 @@ export default function App() {
   const [authMode, setAuthMode] = useState('local');
   const [inviteRequired, setInviteRequired] = useState(false);
   const [user, setUser] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const navigate = useCallback((path, { replace = false } = {}) => {
+    setMenuOpen(false);
     const url = new URL(path, window.location.origin);
     if (replace) {
       window.history.replaceState({}, '', url.pathname + url.search);
@@ -215,7 +217,17 @@ export default function App() {
             <span className="brand-pill">BETA</span>
           </button>
 
-          <nav className="topbar-nav">
+          <button
+            type="button"
+            className="btn btn-ghost icon-btn topbar-menu-btn"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+
+          <nav className={`topbar-nav${menuOpen ? ' open' : ''}`}>
             <button
               className={`btn btn-sm ${view === 'home' ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => navigate('/')}
