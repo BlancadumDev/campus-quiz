@@ -1,16 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "CampusQuiz — Importador rápido",
-  "version": "1.0.0",
-  "description": "Importa tests en JSON a CampusQuiz en 1 clic, copia prompts para tu IA con el texto seleccionado y abre tus salas en vivo.",
-  "permissions": ["storage", "activeTab", "scripting"],
+  "name": "CampusQuiz",
+  "version": "2.0.0",
+  "description": "Side Panel de CampusQuiz: repasa tus tests en modo individual, importa JSON en 1 clic, copia prompts IA desde cualquier web y consulta tus amigos y puntos.",
+  "permissions": ["storage", "activeTab", "scripting", "sidePanel", "contextMenus"],
   "host_permissions": [
     "https://quiz.82.70.94.32.sslip.io/*",
     "http://localhost:3001/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "CampusQuiz",
+    "default_title": "Abrir CampusQuiz Side Panel",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

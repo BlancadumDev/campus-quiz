@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusQuiz — Side Panel</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="sp-header">
+      <div class="sp-brand">
+        <img id="sp-logo" src="icons/icon48.png" alt="CampusQuiz" class="sp-logo" />
+        <div>
+          <div class="sp-title">CampusQuiz</div>
+          <div id="sp-score-pill" class="sp-subtitle">Side Panel</div>
+        </div>
+      </div>
+      <div class="sp-header-actions">
+        <button id="btn-theme" class="sp-icon-btn" title="Cambiar modo claro/oscuro" aria-label="Tema">🌙</button>
+        <button id="btn-refresh" class="sp-icon-btn" title="Actualizar" aria-label="Actualizar">↻</button>
+        <button id="btn-open-web" class="sp-icon-btn" title="Abrir web completa" aria-label="Web">↗</button>
+      </div>
+    </header>
+
+    <nav class="sp-tabs">
+      <button class="sp-tab active" data-tab="tests">Tests</button>
+      <button class="sp-tab" data-tab="import">Importar</button>
+      <button class="sp-tab" data-tab="prompt">IA</button>
+      <button class="sp-tab" data-tab="friends">Amigos</button>
+      <button class="sp-tab" data-tab="settings">Ajustes</button>
+    </nav>
+
+    <main class="sp-main">
+      <!-- Tab Tests + Modo Individual integrado -->
+      <section id="tab-tests" class="sp-panel active">
+        <div id="tests-list-view">
+          <div id="tests-status" class="sp-status" hidden></div>
+          <div id="tests-container" class="sp-list"></div>
+        </div>
+
+        <div id="solo-view" hidden>
+          <div class="sp-solo-top">
+            <button id="solo-exit" class="sp-chip-btn">← Tests</button>
+            <span id="solo-progress" class="sp-chip-meta">1/10</span>
+            <span id="solo-score" class="sp-chip-meta">0 pts</span>
+          </div>
+          <div class="sp-progress-track">
+            <div id="solo-time-bar" class="sp-progress-bar"></div>
+          </div>
+          <div id="solo-question-box" class="sp-question-box"></div>
+          <div id="solo-options" class="sp-options"></div>
+          <div id="solo-feedback" class="sp-feedback" hidden>
+            <div id="solo-feedback-text"></div>
+            <button id="solo-next" class="sp-btn sp-btn-primary">Siguiente →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab Importar JSON -->
+      <section id="tab-import" class="sp-panel">
+        <div class="sp-row-2">
+          <label class="sp-field">
+            <span>Asignatura (opcional)</span>
+            <input id="override-subject" type="text" placeholder="Ej. Digitalización" />
+          </label>
+          <label class="sp-field">
+            <span>EAC (opcional)</span>
+            <input id="override-eac" type="text" placeholder="Ej. EAC1" />
+          </label>
+        </div>
+
+        <label class="sp-field">
+          <span>Pega aquí el JSON del test</span>
+          <textarea
+            id="json-input"
+            rows="9"
+            placeholder='{"subjectName":"Digitalización","eac":"EAC1","title":"...","questions":[...]}'
+          ></textarea>
+        </label>
+
+        <button id="btn-import" class="sp-btn sp-btn-primary">Subir a CampusQuiz</button>
+        <div id="import-status" class="sp-status" hidden></div>
+      </section>
+
+      <!-- Tab Prompt IA -->
+      <section id="tab-prompt" class="sp-panel">
+        <p class="sp-hint">
+          Selecciona texto en cualquier web o PDF y haz clic derecho → <strong>CampusQuiz: usar selección en Prompt IA</strong>, o pulsa el botón de abajo.
+        </p>
+
+        <label class="sp-field">
+          <span>Texto capturado (editable)</span>
+          <textarea id="selection-box" rows="6" placeholder="Aquí aparecerá el texto seleccionado o puedes pegarlo..."></textarea>
+        </label>
+
+        <button id="btn-capture-selection" class="sp-btn sp-btn-secondary">
+          Leer selección de esta pestaña
+        </button>
+        <button id="btn-copy-prompt" class="sp-btn sp-btn-primary">
+          Copiar prompt listo para mi IA
+        </button>
+        <div id="prompt-status" class="sp-status" hidden></div>
+      </section>
+
+      <!-- Tab Amigos -->
+      <section id="tab-friends" class="sp-panel">
+        <div id="friends-invite-card" class="sp-card sp-invite-card" hidden>
+          <div class="sp-card-title">Invitar por WhatsApp (+200 pts)</div>
+          <div class="sp-row-2">
+            <button id="btn-whatsapp-invite" class="sp-btn sp-btn-success">WhatsApp</button>
+            <button id="btn-copy-invite" class="sp-btn sp-btn-secondary">Copiar mensaje</button>
+          </div>
+        </div>
+        <div id="friends-status" class="sp-status" hidden></div>
+        <div id="friends-container" class="sp-list"></div>
+      </section>
+
+      <!-- Tab Ajustes -->
+      <section id="tab-settings" class="sp-panel">
+        <label class="sp-field">
+          <span>URL del servidor</span>
+          <input id="server-url" type="url" placeholder="https://quiz.82.70.94.32.sslip.io" />
+        </label>
+        <label class="sp-field">
+          <span>API Token (cq_...)</span>
+          <input id="api-token" type="password" placeholder="De Mis Tests → API Token" />
+        </label>
+        <div class="sp-row-2">
+          <button id="btn-save-settings" class="sp-btn sp-btn-primary">Guardar</button>
+          <button id="btn-test-conn" class="sp-btn sp-btn-secondary">Probar</button>
+        </div>
+        <div id="settings-status" class="sp-status" hidden></div>
+
+        <div class="sp-links">
+          <button class="sp-link-row" data-open="/tests">Mis Tests en la web →</button>
+          <button class="sp-link-row" data-open="/amigos">Gestionar amigos →</button>
+          <button class="sp-link-row" data-open="/guia">Guía paso a paso →</button>
+          <button class="sp-link-row" data-open="/">Unirse con PIN →</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>
