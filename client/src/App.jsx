@@ -5,6 +5,7 @@ import SubjectManager from './components/SubjectManager.jsx';
 import QuizEditor from './components/QuizEditor.jsx';
 import HostGame from './components/HostGame.jsx';
 import PlayerGame from './components/PlayerGame.jsx';
+import SoloGame from './components/SoloGame.jsx';
 import AuthGate from './components/AuthGate.jsx';
 import ReadmeGuide from './components/ReadmeGuide.jsx';
 import { api } from './api.js';
@@ -16,6 +17,7 @@ export default function App() {
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [activeSubjectId, setActiveSubjectId] = useState(null);
   const [hostingQuizId, setHostingQuizId] = useState(null);
+  const [soloQuiz, setSoloQuiz] = useState(null);
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('local');
@@ -76,6 +78,11 @@ export default function App() {
     setView('host');
   };
 
+  const handleSoloQuiz = (quiz) => {
+    setSoloQuiz(quiz);
+    setView('solo');
+  };
+
   const handleCreateQuiz = (subjectId) => {
     setActiveSubjectId(subjectId || null);
     setEditingQuiz(null);
@@ -90,7 +97,19 @@ export default function App() {
 
   const needsAuth = authMode !== 'open' && !user;
   const requiresLoginForView =
-    view === 'manage' || view === 'editor' || view === 'host' || view === 'player';
+    view === 'manage' || view === 'editor' || view === 'host' || view === 'player' || view === 'solo';
+
+  if (view === 'solo' && soloQuiz && !needsAuth) {
+    return (
+      <SoloGame
+        quiz={soloQuiz}
+        onExit={() => {
+          setSoloQuiz(null);
+          setView('manage');
+        }}
+      />
+    );
+  }
 
   if (view === 'host' && hostingQuizId && !needsAuth) {
     return (
@@ -196,6 +215,7 @@ export default function App() {
             onCreateQuiz={handleCreateQuiz}
             onEditQuiz={handleEditQuiz}
             onHostQuiz={handleHostQuiz}
+            onSoloQuiz={handleSoloQuiz}
           />
         )}
 

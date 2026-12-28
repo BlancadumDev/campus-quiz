@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Shuffle, X, Play } from 'lucide-react';
+import { Shuffle, X, Play, User } from 'lucide-react';
 import { api } from '../../api.js';
 
 export default function MixQuizModal({
@@ -47,7 +47,7 @@ export default function MixQuizModal({
     );
   };
 
-  const handleGenerate = async (andHost) => {
+  const handleGenerate = async (mode) => {
     if (!mixSubjectId) return;
     setMixing(true);
     onError('');
@@ -60,7 +60,7 @@ export default function MixQuizModal({
         shuffleQuestions: true,
         shuffleOptions: mixShuffleOptions,
       });
-      await onCreated(created, mixSubjectId, andHost);
+      await onCreated(created, mixSubjectId, mode);
     } catch (err) {
       onError(err.message);
     } finally {
@@ -171,17 +171,26 @@ export default function MixQuizModal({
           type="button"
           className="btn btn-primary"
           disabled={mixing || mixPoolStats.available === 0}
-          onClick={() => handleGenerate(true)}
+          onClick={() => handleGenerate('solo')}
         >
-          <Play size={15} /> {mixing ? 'Generando...' : 'Mezclar y presentar en vivo'}
+          <User size={15} /> {mixing ? 'Generando...' : 'Practicar solo'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ background: '#312e81' }}
+          disabled={mixing || mixPoolStats.available === 0}
+          onClick={() => handleGenerate('host')}
+        >
+          <Play size={15} /> {mixing ? 'Generando...' : 'En equipo (en vivo)'}
         </button>
         <button
           type="button"
           className="btn btn-secondary"
           disabled={mixing || mixPoolStats.available === 0}
-          onClick={() => handleGenerate(false)}
+          onClick={() => handleGenerate('save')}
         >
-          Solo guardar en la asignatura
+          Solo guardar
         </button>
       </div>
     </div>

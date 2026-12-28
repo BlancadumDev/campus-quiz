@@ -10,13 +10,21 @@ import {
   Download,
   KeyRound,
   Shuffle,
+  User,
 } from 'lucide-react';
 import { api } from '../api.js';
 import SubjectSidebar from './manager/SubjectSidebar.jsx';
 import MixQuizModal from './manager/MixQuizModal.jsx';
 import ApiTokenPanel from './manager/ApiTokenPanel.jsx';
 
-export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEditQuiz, onHostQuiz }) {
+export default function SubjectManager({
+  user,
+  onUserUpdated,
+  onCreateQuiz,
+  onEditQuiz,
+  onHostQuiz,
+  onSoloQuiz,
+}) {
   const fileInputRef = useRef(null);
   const [subjects, setSubjects] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
@@ -255,10 +263,11 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
           initialSubjectId={selectedSubjectId !== 'all' ? selectedSubjectId : subjects[0]?.id}
           onClose={() => setShowMixModal(false)}
           onError={setError}
-          onCreated={async (created, subjectId, andHost) => {
+          onCreated={async (created, subjectId, mode) => {
             setShowMixModal(false);
             await loadData();
-            if (andHost) onHostQuiz(created.id);
+            if (mode === 'host') onHostQuiz(created.id);
+            else if (mode === 'solo' && onSoloQuiz) onSoloQuiz(created);
             else {
               setSelectedSubjectId(subjectId);
               setNotice(`Mix creado: "${created.title}".`);
@@ -405,9 +414,22 @@ export default function SubjectManager({ user, onUserUpdated, onCreateQuiz, onEd
                       </span>
                     </div>
 
-                    <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => onHostQuiz(quiz.id)}>
-                      <Play size={16} /> Presentar en vivo
-                    </button>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        style={{ width: '100%' }}
+                        onClick={() => onSoloQuiz && onSoloQuiz(quiz)}
+                      >
+                        <User size={15} /> Individual
+                      </button>
+                      <button
+                        className="btn btn-primary btn-sm"
+                        style={{ width: '100%' }}
+                        onClick={() => onHostQuiz(quiz.id)}
+                      >
+                        <Play size={15} /> En equipo
+                      </button>
+                    </div>
                   </article>
                 );
               })}
