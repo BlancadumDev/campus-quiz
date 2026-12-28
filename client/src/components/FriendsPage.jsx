@@ -19,12 +19,14 @@ function getInitials(name = '?') {
     .join('') || '?';
 }
 
-export default function FriendsPage() {
+export default function FriendsPage({ user }) {
   const [data, setData] = useState({ friends: [], incoming: [], outgoing: [], inviteCode: '' });
   const [email, setEmail] = useState('');
+  const [guestName, setGuestName] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedMessage, setCopiedMessage] = useState(false);
   const [rotatingLink, setRotatingLink] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -77,10 +79,15 @@ export default function FriendsPage() {
   const inviteUrl = data.inviteCode
     ? `${window.location.origin}/amigos?invitar=${encodeURIComponent(data.inviteCode)}`
     : '';
-  const whatsappUrl = inviteUrl
-    ? `https://wa.me/?text=${encodeURIComponent(
-        `¡Agrégame como amigo en CampusQuiz para jugar juntos! ${inviteUrl}`
-      )}`
+  const inviterName = user?.name?.trim() || 'Tu amigo/a';
+  const cleanGuestName = guestName.trim();
+  const inviteMessage = inviteUrl
+    ? `${
+        cleanGuestName ? `Hola, ${cleanGuestName},` : '¡Hola!'
+      } ${inviterName} te invita a participar en CampusQuiz para estudiar juntos. ¿A qué estás esperando? Regístrate y compite!\n\n${inviteUrl}`
+    : '';
+  const whatsappUrl = inviteMessage
+    ? `https://wa.me/?text=${encodeURIComponent(inviteMessage)}`
     : '#';
 
   const handleCopyLink = () => {
@@ -88,6 +95,14 @@ export default function FriendsPage() {
     navigator.clipboard?.writeText(inviteUrl).then(() => {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 1800);
+    });
+  };
+
+  const handleCopyMessage = () => {
+    if (!inviteMessage) return;
+    navigator.clipboard?.writeText(inviteMessage).then(() => {
+      setCopiedMessage(true);
+      setTimeout(() => setCopiedMessage(false), 1800);
     });
   };
 
@@ -166,24 +181,35 @@ export default function FriendsPage() {
             <strong style={{ fontSize: 16 }}>Invitar por WhatsApp o enlace</strong>
           </div>
           <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#166534', lineHeight: 1.45 }}>
-            Cualquier compañero que abra este enlace e inicie sesión se añadirá directamente a tu
-            lista de amigos.
+            Escribe opcionalmente el nombre de tu amigo para personalizar el mensaje. Al abrir el
+            enlace e iniciar sesión se añadirá directamente a tu lista.
           </p>
-          <code
+          <div className="field" style={{ marginBottom: 10 }}>
+            <label style={{ color: '#166534' }}>Nombre del invitado (opcional)</label>
+            <input
+              className="input"
+              type="text"
+              placeholder="Ej. Carlos"
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+            />
+          </div>
+          <div
             style={{
-              display: 'block',
               background: '#fff',
               border: '1px solid #bbf7d0',
-              padding: '9px 12px',
+              padding: '10px 12px',
               borderRadius: 10,
-              fontSize: 12,
-              wordBreak: 'break-all',
+              fontSize: 13,
+              lineHeight: 1.5,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
               marginBottom: 12,
               color: '#0f172a',
             }}
           >
-            {inviteUrl}
-          </code>
+            {inviteMessage}
+          </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a
               href={whatsappUrl}
@@ -194,9 +220,13 @@ export default function FriendsPage() {
             >
               <MessageCircle size={16} /> Enviar por WhatsApp
             </a>
+            <button type="button" className="btn btn-secondary" onClick={handleCopyMessage}>
+              {copiedMessage ? <Check size={15} /> : <Copy size={15} />}
+              {copiedMessage ? '¡Mensaje copiado!' : 'Copiar mensaje'}
+            </button>
             <button type="button" className="btn btn-secondary" onClick={handleCopyLink}>
-              {copiedLink ? <Check size={15} /> : <Copy size={15} />}
-              {copiedLink ? '¡Copiado!' : 'Copiar enlace'}
+              {copiedLink ? <Check size={15} /> : <Link2 size={15} />}
+              {copiedLink ? '¡Copiado!' : 'Solo enlace'}
             </button>
             <button
               type="button"

@@ -318,7 +318,7 @@ export default function App() {
           />
         )}
 
-        {view === 'friends' && !needsAuth && <FriendsPage />}
+        {view === 'friends' && !needsAuth && <FriendsPage user={user} />}
 
         {view === 'editor' && !needsAuth && (
           <QuizEditor
