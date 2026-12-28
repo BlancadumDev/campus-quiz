@@ -60,10 +60,11 @@ export default function FriendsPage({ user }) {
         .acceptFriendInvite(inviteCode)
         .then((res) => {
           const name = res.friend?.name || 'tu amigo';
+          const bonus = res.bonusAwarded > 0 ? ` ¡+${res.bonusAwarded} pts para ambos!` : '';
           setNotice(
             res.alreadyFriends
               ? `Ya eras amigo/a de ${name}.`
-              : `¡Ahora ${name} y tú sois amigos!`
+              : `¡Ahora ${name} y tú sois amigos!${bonus}`
           );
         })
         .catch((err) => {
@@ -144,8 +145,9 @@ export default function FriendsPage({ user }) {
     setError('');
     setNotice('');
     try {
-      await api.respondFriendRequest(requestId, action);
-      setNotice(action === 'accept' ? '¡Amigo añadido!' : 'Solicitud rechazada.');
+      const res = await api.respondFriendRequest(requestId, action);
+      const bonus = res.bonusAwarded > 0 ? ` ¡+${res.bonusAwarded} pts para ambos!` : '';
+      setNotice(action === 'accept' ? `¡Amigo añadido!${bonus}` : 'Solicitud rechazada.');
       await loadFriends();
     } catch (err) {
       setError(err.message);
@@ -177,9 +179,14 @@ export default function FriendsPage({ user }) {
       {/* Invitar con enlace / WhatsApp */}
       {inviteUrl && (
         <section className="card" style={{ border: '1.5px solid #bbf7d0', background: '#f0fdf4' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <Link2 size={18} color="#16a34a" />
-            <strong style={{ fontSize: 16 }}>Invitar por WhatsApp o enlace</strong>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Link2 size={18} color="#16a34a" />
+              <strong style={{ fontSize: 16 }}>Invitar por WhatsApp o enlace</strong>
+            </div>
+            <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>
+              +200 pts por amigo nuevo
+            </span>
           </div>
           <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#166534', lineHeight: 1.45 }}>
             Escribe opcionalmente el nombre de tu amigo para personalizar el mensaje. Al abrir el

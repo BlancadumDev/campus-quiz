@@ -5,6 +5,8 @@ import { config } from '../config.js';
 import { buildSeedData } from '../data/seed.js';
 import { generateApiToken } from '../auth/authUtils.js';
 
+const FRIEND_BONUS_POINTS = 200;
+
 /**
  * Repositorio basado en archivo JSON local.
  * Diseñado con métodos claros para poder sustituirlo fácilmente por SQLite o PostgreSQL
@@ -180,6 +182,24 @@ class QuizRepository {
     return user.friendInviteCode;
   }
 
+  _grantFriendBonus(userIdA, userIdB) {
+    if (!userIdA || !userIdB || userIdA === userIdB) return 0;
+    if (!this.data.meta || typeof this.data.meta !== 'object') this.data.meta = {};
+    if (!Array.isArray(this.data.meta.friendBonusPairs)) this.data.meta.friendBonusPairs = [];
+
+    const pairKey = [userIdA, userIdB].sort().join(':');
+    if (this.data.meta.friendBonusPairs.includes(pairKey)) return 0;
+
+    const uA = this.getUserById(userIdA);
+    const uB = this.getUserById(userIdB);
+    if (!uA || !uB) return 0;
+
+    uA.totalScore = (Number(uA.totalScore) || 0) + FRIEND_BONUS_POINTS;
+    uB.totalScore = (Number(uB.totalScore) || 0) + FRIEND_BONUS_POINTS;
+    this.data.meta.friendBonusPairs.push(pairKey);
+    return FRIEND_BONUS_POINTS;
+  }
+
   acceptFriendInvite(accepterId, code) {
     const clean = String(code || '').trim();
     if (!clean) return { error: 'Enlace de invitación no válido.', status: 400 };
@@ -196,12 +216,13 @@ class QuizRepository {
     const now = new Date().toISOString();
     if (existing) {
       if (existing.status === 'accepted') {
-        return { alreadyFriends: true, friend: this.sanitizePublicUser(inviter) };
+        return { alreadyFriends: true, bonusAwarded: 0, friend: this.sanitizePublicUser(inviter) };
       }
       existing.status = 'accepted';
       existing.updatedAt = now;
+      const bonusAwarded = this._grantFriendBonus(inviter.id, accepterId);
       this._persist();
-      return { alreadyFriends: false, friend: this.sanitizePublicUser(inviter) };
+      return { alreadyFriends: false, bonusAwarded, friend: this.sanitizePublicUser(inviter) };
     }
 
     const friendship = {
@@ -213,8 +234,9 @@ class QuizRepository {
       updatedAt: now,
     };
     this.data.friendRequests.push(friendship);
+    const bonusAwarded = this._grantFriendBonus(inviter.id, accepterId);
     this._persist();
-    return { alreadyFriends: false, friend: this.sanitizePublicUser(inviter) };
+    return { alreadyFriends: false, bonusAwarded, friend: this.sanitizePublicUser(inviter) };
   }
 
   // ---- Asignaturas ----
@@ -517,8 +539,9 @@ class QuizRepository {
 
     req.status = action === 'accept' ? 'accepted' : 'rejected';
     req.updatedAt = new Date().toISOString();
+    const bonusAwarded = action === 'accept' ? this._grantFriendBonus(req.fromUserId, req.toUserId) : 0;
     this._persist();
-    return { request: req };
+    return { request: req, bonusAwarded };
   }
 
   removeFriend(userId, friendUserId) {
