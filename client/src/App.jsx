@@ -215,7 +215,7 @@ export default function App() {
             <span className="brand-pill">BETA</span>
           </button>
 
-          <nav style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <nav className="topbar-nav">
             <button
               className={`btn btn-sm ${view === 'home' ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => navigate('/')}
