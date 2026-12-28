@@ -194,6 +194,11 @@ export function setupGameSocket(io) {
     clearRoomTimer(room);
     room.phase = 'finished';
     const leaderboard = getLeaderboard(room);
+    for (const player of room.players.values()) {
+      if (player.userId && config.authMode !== 'open') {
+        quizRepository.recordUserScore(player.userId, player.score);
+      }
+    }
     room.lastFinalData = {
       quizTitle: room.quiz.title,
       subjectName: room.quiz.subject?.name || '',
@@ -421,6 +426,7 @@ export function setupGameSocket(io) {
       const newPlayerId = incomingPlayerId || generatePlayerId();
       const player = {
         id: newPlayerId,
+        userId: authUser?.id || null,
         socketId: socket.id,
         name: cleanName,
         color: AVATAR_COLORS[room.players.size % AVATAR_COLORS.length],

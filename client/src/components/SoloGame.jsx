@@ -11,6 +11,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { OPTION_STYLES } from '../constants.js';
+import { api } from '../api.js';
 import {
   isMuted,
   setMuted as saveMuted,
@@ -128,6 +129,7 @@ export default function SoloGame({ quiz, onExit }) {
     const nextIdx = index + 1;
     if (nextIdx >= questions.length) {
       playPodiumReveal(1);
+      api.recordMyScore(score).catch(() => {});
       setPhase('finished');
     } else {
       setSelectedIndex(null);

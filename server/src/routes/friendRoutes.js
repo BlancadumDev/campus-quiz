@@ -19,10 +19,22 @@ friendRouter.get('/', (req, res) => {
   const userId = ensureLocalUser(req, res);
   if (!userId) return;
   const inviteCode = quizRepository.getOrCreateFriendInviteCode(userId);
+  const me = quizRepository.sanitizePublicUser(quizRepository.getUserById(userId));
   res.json({
     ...quizRepository.listFriendsAndRequests(userId),
     inviteCode,
+    me,
   });
+});
+
+friendRouter.post('/score', (req, res) => {
+  const userId = ensureLocalUser(req, res);
+  if (!userId) return;
+  const result = quizRepository.recordUserScore(userId, req.body?.score);
+  if (!result) {
+    return res.status(404).json({ error: 'Usuario no encontrado.' });
+  }
+  res.json({ ok: true, ...result });
 });
 
 friendRouter.post('/invite/rotate', (req, res) => {

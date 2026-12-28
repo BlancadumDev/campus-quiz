@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UserPlus, Users, Check, X, Trash2, Clock, Link2, Copy, MessageCircle, RefreshCw } from 'lucide-react';
+import { UserPlus, Users, Check, X, Trash2, Clock, Link2, Copy, MessageCircle, RefreshCw, Trophy } from 'lucide-react';
 import { api } from '../api.js';
 
 const AVATAR_BG = ['#4f46e5', '#0284c7', '#059669', '#d97706', '#db2777', '#7c3aed', '#dc2626'];
@@ -20,7 +20,7 @@ function getInitials(name = '?') {
 }
 
 export default function FriendsPage({ user }) {
-  const [data, setData] = useState({ friends: [], incoming: [], outgoing: [], inviteCode: '' });
+  const [data, setData] = useState({ friends: [], incoming: [], outgoing: [], inviteCode: '', me: null });
   const [email, setEmail] = useState('');
   const [guestName, setGuestName] = useState('');
   const [loading, setLoading] = useState(true);
@@ -41,6 +41,7 @@ export default function FriendsPage({ user }) {
         incoming: res.incoming || [],
         outgoing: res.outgoing || [],
         inviteCode: res.inviteCode || '',
+        me: res.me || null,
       });
     } catch (err) {
       setError(err.message);
@@ -348,9 +349,26 @@ export default function FriendsPage({ user }) {
 
       {/* Mis amigos */}
       <section className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <Users size={18} color="#4f46e5" />
-          <strong style={{ fontSize: 16 }}>Mis amigos ({data.friends.length})</strong>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Users size={18} color="#4f46e5" />
+            <strong style={{ fontSize: 16 }}>Mis amigos ({data.friends.length})</strong>
+          </div>
+          {data.me && (
+            <span
+              className="badge"
+              style={{
+                background: '#eef2ff',
+                color: '#4338ca',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '5px 10px',
+              }}
+            >
+              <Trophy size={13} /> Tú: {(data.me.totalScore || 0).toLocaleString('es-ES')} pts
+            </span>
+          )}
         </div>
 
         {loading ? (
@@ -362,7 +380,7 @@ export default function FriendsPage({ user }) {
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {data.friends.map((f) => (
+            {data.friends.map((f, idx) => (
               <div
                 key={f.id}
                 className="card-subtle"
@@ -372,9 +390,22 @@ export default function FriendsPage({ user }) {
                   justifyContent: 'space-between',
                   gap: 12,
                   padding: '12px 14px',
+                  flexWrap: 'wrap',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: idx === 0 ? '#d97706' : '#64748b',
+                      width: 22,
+                      textAlign: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    #{idx + 1}
+                  </span>
                   <span
                     className="brand-badge"
                     style={{
@@ -396,14 +427,33 @@ export default function FriendsPage({ user }) {
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost icon-btn"
-                  title={`Eliminar a ${f.name}`}
-                  onClick={() => handleRemove(f)}
-                >
-                  <Trash2 size={15} />
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ textAlign: 'right' }}>
+                    <div
+                      style={{
+                        fontWeight: 800,
+                        fontSize: 14,
+                        color: '#312e81',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Trophy size={13} color="#d97706" /> {(f.totalScore || 0).toLocaleString('es-ES')} pts
+                    </div>
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      {f.gamesPlayed || 0} {f.gamesPlayed === 1 ? 'partida' : 'partidas'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost icon-btn"
+                    title={`Eliminar a ${f.name}`}
+                    onClick={() => handleRemove(f)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

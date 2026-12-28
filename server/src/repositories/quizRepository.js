@@ -114,6 +114,8 @@ class QuizRepository {
       passwordHash,
       apiToken: generateApiToken(),
       friendInviteCode: `fr_${crypto.randomBytes(12).toString('hex')}`,
+      totalScore: 0,
+      gamesPlayed: 0,
       createdAt: new Date().toISOString(),
     };
     this.data.users.push(user);
@@ -387,7 +389,20 @@ class QuizRepository {
       id: user.id,
       name: user.name,
       email: user.email,
+      totalScore: Number(user.totalScore) || 0,
+      gamesPlayed: Number(user.gamesPlayed) || 0,
     };
+  }
+
+  recordUserScore(userId, points) {
+    if (!userId) return null;
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    const safePoints = Math.max(0, Math.min(500000, Math.round(Number(points) || 0)));
+    user.totalScore = (Number(user.totalScore) || 0) + safePoints;
+    user.gamesPlayed = (Number(user.gamesPlayed) || 0) + 1;
+    this._persist();
+    return { totalScore: user.totalScore, gamesPlayed: user.gamesPlayed };
   }
 
   listFriendsAndRequests(userId) {
@@ -429,6 +444,7 @@ class QuizRepository {
       }
     }
 
+    friends.sort((a, b) => b.totalScore - a.totalScore || a.name.localeCompare(b.name));
     return { friends, incoming, outgoing };
   }
 
