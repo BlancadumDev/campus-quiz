@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   XCircle,
   Flame,
+  Play,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { OPTION_STYLES } from '../constants.js';
 import { api } from '../api.js';
@@ -34,15 +36,55 @@ const CONFETTI_PIECES = Array.from({ length: 40 }, (_, i) => ({
   drift: `${(i % 2 === 0 ? 1 : -1) * (20 + ((i * 11) % 50))}px`,
 }));
 
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildSessionQuestions(source, { count, shuffleQuestions, shuffleOptions }) {
+  let list = [...source];
+  if (shuffleQuestions) {
+    list = shuffleArray(list);
+  }
+  const safeCount = Math.max(1, Math.min(list.length, Number(count) || list.length));
+  list = list.slice(0, safeCount);
+  if (shuffleOptions) {
+    list = list.map((item) => {
+      const tagged = (item.options || []).map((text, idx) => ({
+        text,
+        isCorrect: idx === item.correctIndex,
+      }));
+      const shuffled = shuffleArray(tagged);
+      const newCorrect = shuffled.findIndex((x) => x.isCorrect);
+      return {
+        ...item,
+        options: shuffled.map((x) => x.text),
+        correctIndex: newCorrect >= 0 ? newCorrect : 0,
+      };
+    });
+  }
+  return list;
+}
+
 export default function SoloGame({ quiz, onExit }) {
-  const questions = quiz?.questions || [];
+  const allQuestions = quiz?.questions || [];
   const lastUrgentTickRef = useRef(null);
   const startedAtRef = useRef(Date.now());
 
   const [muted, setMuted] = useState(() => isMuted());
+  const [questionCount, setQuestionCount] = useState(() => allQuestions.length);
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
+  const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [sessionQuestions, setSessionQuestions] = useState(() => allQuestions);
   const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState(questions.length > 0 ? 'question' : 'empty'); // question | reveal | finished | empty
-  const [timeLeft, setTimeLeft] = useState(() => Number(questions[0]?.timeLimit) || 20);
+  const [phase, setPhase] = useState(
+    allQuestions.length > 1 ? 'setup' : allQuestions.length === 1 ? 'question' : 'empty'
+  ); // setup | question | reveal | finished | empty
+  const [timeLeft, setTimeLeft] = useState(() => Number(allQuestions[0]?.timeLimit) || 20);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [lastEarned, setLastEarned] = useState(0);
   const [score, setScore] = useState(0);
@@ -50,6 +92,7 @@ export default function SoloGame({ quiz, onExit }) {
   const [bestStreak, setBestStreak] = useState(0);
   const [answers, setAnswers] = useState([]);
 
+  const questions = sessionQuestions;
   const currentQuestion = questions[index];
   const currentLimit = Number(currentQuestion?.timeLimit) || 20;
 
@@ -139,7 +182,14 @@ export default function SoloGame({ quiz, onExit }) {
     }
   };
 
-  const handleRestart = () => {
+  const startSession = () => {
+    if (allQuestions.length === 0) return;
+    const prepared = buildSessionQuestions(allQuestions, {
+      count: questionCount,
+      shuffleQuestions,
+      shuffleOptions,
+    });
+    setSessionQuestions(prepared);
     setIndex(0);
     setSelectedIndex(null);
     setLastEarned(0);
@@ -147,9 +197,15 @@ export default function SoloGame({ quiz, onExit }) {
     setStreak(0);
     setBestStreak(0);
     setAnswers([]);
-    setTimeLeft(Number(questions[0]?.timeLimit) || 20);
-    setPhase(questions.length > 0 ? 'question' : 'empty');
+    setTimeLeft(Number(prepared[0]?.timeLimit) || 20);
+    setPhase('question');
   };
+
+  const handleRestart = () => {
+    startSession();
+  };
+
+  const quickCounts = [5, 10, 15, 20, 30, 40].filter((n) => n < allQuestions.length);
 
   const toggleMute = () => {
     const next = !muted;
@@ -203,6 +259,93 @@ export default function SoloGame({ quiz, onExit }) {
           <button className="btn btn-primary btn-lg" onClick={onExit}>
             Volver a Mis Tests
           </button>
+        </div>
+      )}
+
+      {phase === 'setup' && (
+        <div className="player-center" style={{ padding: '24px 16px' }}>
+          <div
+            className="card"
+            style={{
+              maxWidth: 520,
+              width: '100%',
+              padding: 28,
+              color: 'var(--cq-text, #0f172a)',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+              <SlidersHorizontal size={20} color="#2F5BFF" />
+              <h2 style={{ margin: 0, fontSize: 22 }}>Configurar partida</h2>
+            </div>
+            <p style={{ margin: '0 0 20px', fontSize: 14, opacity: 0.78 }}>
+              {quiz?.title} · <strong>{allQuestions.length}</strong> preguntas disponibles en total
+            </p>
+
+            <div className="field" style={{ marginBottom: 18 }}>
+              <label style={{ fontWeight: 700, marginBottom: 8, display: 'block' }}>
+                ¿Cuántas preguntas quieres practicar?
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                {quickCounts.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`btn btn-sm ${Number(questionCount) === n ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setQuestionCount(n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`btn btn-sm ${Number(questionCount) === allQuestions.length ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setQuestionCount(allQuestions.length)}
+                >
+                  Todas ({allQuestions.length})
+                </button>
+              </div>
+              <input
+                type="number"
+                className="input"
+                min={1}
+                max={allQuestions.length}
+                value={questionCount}
+                onChange={(e) => {
+                  const val = Math.max(1, Math.min(allQuestions.length, Number(e.target.value) || 1));
+                  setQuestionCount(val);
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={shuffleQuestions}
+                  onChange={(e) => setShuffleQuestions(e.target.checked)}
+                />
+                Aleatorizar orden y seleccionar al azar del total
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={shuffleOptions}
+                  onChange={(e) => setShuffleOptions(e.target.checked)}
+                />
+                Mezclar orden de las respuestas (A/B/C/D)
+              </label>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={startSession}
+            >
+              <Play size={18} /> Empezar ({Math.max(1, Math.min(allQuestions.length, Number(questionCount) || allQuestions.length))} preguntas)
+            </button>
+          </div>
         </div>
       )}
 
@@ -392,6 +535,16 @@ export default function SoloGame({ quiz, onExit }) {
               >
                 <RotateCcw size={18} /> Reintentar
               </button>
+              {allQuestions.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-lg"
+                  style={{ background: 'rgba(255,255,255,0.18)', color: '#fff' }}
+                  onClick={() => setPhase('setup')}
+                >
+                  <SlidersHorizontal size={18} /> Configurar
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-lg"

@@ -13,6 +13,8 @@ export default function MixQuizModal({
   const [mixSubjectId, setMixSubjectId] = useState(initialSubjectId || subjects[0]?.id || '');
   const [mixCategories, setMixCategories] = useState([]);
   const [mixLimit, setMixLimit] = useState('10');
+  const [mixCustomLimit, setMixCustomLimit] = useState('');
+  const [mixShuffleQuestions, setMixShuffleQuestions] = useState(true);
   const [mixShuffleOptions, setMixShuffleOptions] = useState(true);
   const [mixing, setMixing] = useState(false);
 
@@ -52,12 +54,17 @@ export default function MixQuizModal({
     setMixing(true);
     onError('');
     try {
-      const limitNum = mixLimit === 'all' ? 0 : Number(mixLimit) || 0;
+      const limitNum =
+        mixLimit === 'all'
+          ? 0
+          : mixLimit === 'custom'
+            ? Math.max(1, Math.min(mixPoolStats.available, Number(mixCustomLimit) || mixPoolStats.available))
+            : Number(mixLimit) || 0;
       const created = await api.mixQuizzes({
         subjectId: mixSubjectId,
         categories: mixCategories,
         limit: limitNum,
-        shuffleQuestions: true,
+        shuffleQuestions: mixShuffleQuestions,
         shuffleOptions: mixShuffleOptions,
       });
       await onCreated(created, mixSubjectId, mode);
@@ -118,8 +125,24 @@ export default function MixQuizModal({
             <option value="10">10 preguntas</option>
             <option value="15">15 preguntas</option>
             <option value="20">20 preguntas</option>
+            <option value="25">25 preguntas</option>
+            <option value="30">30 preguntas</option>
+            <option value="40">40 preguntas</option>
             <option value="all">Todas ({mixPoolStats.available})</option>
+            <option value="custom">Cantidad personalizada…</option>
           </select>
+          {mixLimit === 'custom' && (
+            <input
+              type="number"
+              min={1}
+              max={Math.max(1, mixPoolStats.available)}
+              className="input"
+              style={{ marginTop: 8 }}
+              placeholder={`Ej. 12 (máx. ${mixPoolStats.available})`}
+              value={mixCustomLimit}
+              onChange={(e) => setMixCustomLimit(e.target.value)}
+            />
+          )}
         </div>
       </div>
 
@@ -157,14 +180,24 @@ export default function MixQuizModal({
         )}
       </div>
 
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 16, cursor: 'pointer' }}>
-        <input
-          type="checkbox"
-          checked={mixShuffleOptions}
-          onChange={(e) => setMixShuffleOptions(e.target.checked)}
-        />
-        Mezclar también el orden de las opciones (A/B/C/D)
-      </label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={mixShuffleQuestions}
+            onChange={(e) => setMixShuffleQuestions(e.target.checked)}
+          />
+          Aleatorizar el orden de las preguntas
+        </label>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={mixShuffleOptions}
+            onChange={(e) => setMixShuffleOptions(e.target.checked)}
+          />
+          Mezclar también el orden de las opciones (A/B/C/D)
+        </label>
+      </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button
