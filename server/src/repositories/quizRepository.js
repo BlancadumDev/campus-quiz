@@ -607,7 +607,19 @@ class QuizRepository {
         return { error: 'Ya sois amigos.', status: 409 };
       }
       if (existing.status === 'pending') {
-        return { error: 'Ya hay una solicitud pendiente con ese usuario.', status: 409 };
+        if (existing.fromUserId === target.id && existing.toUserId === fromUserId) {
+          existing.status = 'accepted';
+          existing.updatedAt = new Date().toISOString();
+          const bonusAwarded = this._grantFriendBonus(fromUserId, target.id);
+          this._persist();
+          return {
+            request: existing,
+            target: this.sanitizePublicUser(target),
+            autoAccepted: true,
+            bonusAwarded,
+          };
+        }
+        return { error: 'Ya has enviado una solicitud pendiente a ese usuario.', status: 409 };
       }
       // Reabrir solicitud previamente rechazada
       existing.fromUserId = fromUserId;

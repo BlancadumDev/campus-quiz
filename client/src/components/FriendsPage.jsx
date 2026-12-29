@@ -149,7 +149,14 @@ export default function FriendsPage({ user }) {
     try {
       const res = await api.sendFriendRequest(email.trim());
       setEmail('');
-      setNotice(`Solicitud enviada a ${res.target?.name || 'tu amigo'}.`);
+      if (res.autoAccepted) {
+        const bonus = res.bonusAwarded > 0 ? ` ¡+${res.bonusAwarded} pts para ambos!` : '';
+        setNotice(
+          `¡${res.target?.name || 'Tu amigo'} ya te había enviado una solicitud, así que ahora sois amigos!${bonus}`
+        );
+      } else {
+        setNotice(`Solicitud enviada a ${res.target?.name || 'tu amigo'}.`);
+      }
       await loadFriends();
     } catch (err) {
       setError(err.message);
