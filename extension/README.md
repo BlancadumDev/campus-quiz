@@ -7,7 +7,7 @@ Extensión Manifest V3 adaptada a formato **Side Panel fijo de Chrome** (se mant
 - **Botón `En vivo`:** abre la sala multijugador (`/en-vivo/:id`) en una pestaña nueva.
 - **Importar JSON en 1 clic:** pega el JSON (incluso envuelto en ```` ```json ````) con opción de fijar **Asignatura** y **EAC**.
 - **Prompt IA + clic derecho:** selecciona texto en cualquier web/PDF → clic derecho → **«CampusQuiz: usar selección en Prompt IA»** → copia el prompt listo para tu IA.
-- **Amigos y puntos:** ranking de tus amigos, tu puntuación total e invitación rápida por **WhatsApp (+200 pts)**.
+- **Amigos y puntos:** ranking de tus amigos, tu puntuación total e invitación rápida por **WhatsApp (+20 pts)**.
 - **Modo claro / oscuro** con los colores oficiales (`#111111` + `#2F5BFF`).
 
 ## Cómo instalarla o actualizarla en Chrome

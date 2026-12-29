@@ -328,13 +328,13 @@ export default function ReadmeGuide({ onGoHome, onGoManage }) {
           <div className="feature-icon" style={{ margin: 0, background: '#dcfce7', color: '#16a34a' }}>
             <Users size={20} />
           </div>
-          <h2 style={{ fontSize: 20 }}>6. Añade amigos y gana +200 pts</h2>
+          <h2 style={{ fontSize: 20 }}>6. Añade amigos y gana +20 pts</h2>
         </div>
         <p style={{ color: '#475569', fontSize: 14, lineHeight: 1.6, margin: 0 }}>
           En la sección <strong>Amigos</strong> (<code>/amigos</code>) puedes añadir compañeros
           por su <strong>email</strong> o enviarles tu <strong>enlace personal por WhatsApp</strong>{' '}
           con un mensaje personalizado. Cuando aceptan o entran por tu enlace,{' '}
-          <strong>ambos sumáis +200 puntos</strong> (una vez por pareja) y podréis ver el ranking
+          <strong>ambos sumáis +20 puntos</strong> (una vez por pareja) y podréis ver el ranking
           de puntuación acumulada y partidas jugadas de cada amigo.
         </p>
       </section>

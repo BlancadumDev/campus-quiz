@@ -209,7 +209,7 @@ export default function FriendsPage({ user }) {
               <strong style={{ fontSize: 16 }}>Invitar por WhatsApp o enlace</strong>
             </div>
             <span className="badge" style={{ background: '#dcfce7', color: '#166534' }}>
-              +200 pts por amigo nuevo
+              +20 pts por amigo nuevo
             </span>
           </div>
           <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#166534', lineHeight: 1.45 }}>

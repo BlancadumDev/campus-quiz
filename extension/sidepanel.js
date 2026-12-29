@@ -404,7 +404,7 @@ function renderFriends(data) {
   document.getElementById('friends-invite-card').hidden = !state.inviteCode;
 
   if (!data.friends?.length) {
-    container.innerHTML = '<div class="sp-hint">Aún no tienes amigos añadidos. Usa el botón de WhatsApp arriba (+200 pts).</div>';
+    container.innerHTML = '<div class="sp-hint">Aún no tienes amigos añadidos. Usa el botón de WhatsApp arriba (+20 pts).</div>';
     return;
   }
 
