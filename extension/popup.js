@@ -14,6 +14,7 @@ Devuélveme ÚNICAMENTE un JSON válido (sin texto antes ni después) con este f
       "text": "Enunciado de la pregunta",
       "options": ["Opción A", "Opción B", "Opción C", "Opción D"],
       "correctIndex": 0,
+      "explanation": "Por qué es correcta, en 1 o 2 frases",
       "timeLimit": 20,
       "points": 1000
     }
@@ -25,6 +26,7 @@ Reglas:
 2. "correctIndex": 0=A, 1=B, 2=C, 3=D.
 3. Solo preguntas tipo test (sin preguntas de desarrollo).
 4. Si incluye clave de respuestas, respétala exactamente.
+5. "explanation": explica por qué es correcta sin citar letras (A, B, C, D), porque el orden puede cambiar.
 
 Contenido:
 `;

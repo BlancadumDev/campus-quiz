@@ -17,6 +17,11 @@ export const config = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   sessionCookieName: 'cq_session',
+  // Margen para que anfitrión o jugadores recuperen la conexión antes de perder su sitio
+  reconnectGraceMs: Number(process.env.RECONNECT_GRACE_MS || 60000),
+  // Tras un corte, se espera este tiempo al jugador antes de cerrar la ronda sin él
+  answerGraceMs: Number(process.env.ANSWER_GRACE_MS || 5000),
+  countdownMs: Number(process.env.COUNTDOWN_MS || 3000),
 };
 
 /**

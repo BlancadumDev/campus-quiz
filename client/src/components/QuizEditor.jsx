@@ -8,6 +8,7 @@ function emptyQuestion() {
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
     text: '',
     category: '',
+    explanation: '',
     options: ['', '', '', ''],
     correctIndex: 0,
     timeLimit: 20,
@@ -268,6 +269,19 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
                   </div>
                 );
               })}
+            </div>
+
+            <div className="field">
+              <label htmlFor={`explanation-${q.id}`}>Explicación (opcional)</label>
+              <textarea
+                id={`explanation-${q.id}`}
+                className="textarea"
+                style={{ minHeight: 60 }}
+                maxLength={600}
+                placeholder="Por qué es correcta. Se muestra después de responder."
+                value={q.explanation || ''}
+                onChange={(e) => updateQuestion(qIdx, { explanation: e.target.value })}
+              />
             </div>
           </div>
         ))}

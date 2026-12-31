@@ -224,6 +224,7 @@ export default function App() {
     return (
       <HostGame
         quizId={hostingQuizId}
+        defaultName={user?.name || ''}
         onExit={() => {
           setHostingQuizId(null);
           navigate('/tests');

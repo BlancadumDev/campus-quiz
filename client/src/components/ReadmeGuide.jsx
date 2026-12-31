@@ -34,6 +34,7 @@ Devuélveme ÚNICAMENTE un JSON válido (sin texto antes ni después, sin bloque
         "Opción D"
       ],
       "correctIndex": 0,
+      "explanation": "Por qué es correcta, en 1 o 2 frases",
       "timeLimit": 20,
       "points": 1000
     }
@@ -47,6 +48,7 @@ Reglas obligatorias:
 4. No incluyas preguntas de desarrollo abierto; solo tipo test.
 5. Si te paso un PDF con clave de respuestas, respeta exactamente esa clave.
 6. "timeLimit" en segundos (entre 10 y 60, recomendado 20) y "points" en 1000.
+7. "explanation" explica por qué es correcta sin citar letras (A, B, C, D), porque el orden puede cambiar.
 
 Aquí tienes el contenido para generar las preguntas:
 [PEGA AQUÍ TU TEMARIO, APUNTES O PREGUNTAS]`;
@@ -61,6 +63,7 @@ const JSON_EXAMPLE = `{
       "text": "¿Qué protocolo cifra la comunicación web?",
       "options": ["HTTP", "HTTPS", "FTP", "SMTP"],
       "correctIndex": 1,
+      "explanation": "HTTPS añade cifrado TLS sobre HTTP.",
       "timeLimit": 20,
       "points": 1000
     }

@@ -39,6 +39,9 @@ subjectRouter.put('/reorder', (req, res) => {
 });
 
 subjectRouter.put('/:id', (req, res) => {
+  if (req.body?.name !== undefined && !String(req.body.name ?? '').trim()) {
+    return res.status(400).json({ error: 'El nombre de la asignatura es obligatorio.' });
+  }
   const updated = quizRepository.updateSubject(req.params.id, req.body || {}, getOwnerId(req));
   if (!updated) {
     return res.status(404).json({ error: 'Asignatura no encontrada.' });

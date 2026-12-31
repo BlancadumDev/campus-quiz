@@ -469,6 +469,11 @@ export default function SoloGame({ quiz, onExit }) {
                 <div style={{ fontSize: 14, color: '#475569', marginTop: 2 }}>
                   Respuesta correcta: <strong>{OPTION_STYLES[currentQuestion.correctIndex]?.shape} {currentQuestion.options[currentQuestion.correctIndex]}</strong>
                 </div>
+                {currentQuestion.explanation && (
+                  <p className="answer-explanation" style={{ color: '#475569' }}>
+                    {currentQuestion.explanation}
+                  </p>
+                )}
               </div>
 
               <button type="button" className="btn btn-primary btn-lg" onClick={handleNext}>
@@ -591,6 +596,11 @@ export default function SoloGame({ quiz, onExit }) {
                         {item.question.options[item.question.correctIndex]}
                       </strong>
                     </div>
+                    {item.question.explanation && (
+                      <p className="answer-explanation" style={{ color: '#475569' }}>
+                        {item.question.explanation}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

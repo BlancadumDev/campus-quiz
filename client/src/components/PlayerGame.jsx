@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, XCircle, Trophy, LogOut, Clock, Volume2, VolumeX, Flame } from 'lucide-react';
-import { getSocket } from '../socket.js';
+import { getSocket, withLocalDeadline } from '../socket.js';
 import { OPTION_STYLES } from '../constants.js';
 import {
   isMuted,
@@ -49,6 +49,10 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
   const savedSessionRef = useRef(loadSession());
   const playerIdRef = useRef(getOrCreatePlayerId(savedSessionRef.current));
 
+  // Datos con los que volver a entrar en la sala si se corta la conexión
+  const joinedRef = useRef(null);
+  const mountedRef = useRef(false);
+
   const [phase, setPhase] = useState('join'); // join | waiting | countdown | question | answered | result | finished | closed
   const [pin, setPin] = useState(initialPin || savedSessionRef.current?.pin || '');
   const [name, setName] = useState(savedSessionRef.current?.name || defaultName || '');
@@ -64,20 +68,35 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
   const [result, setResult] = useState(null);
   const [finalData, setFinalData] = useState(null);
   const [closedMessage, setClosedMessage] = useState('');
+  const [online, setOnline] = useState(true);
+  const [hostOnline, setHostOnline] = useState(true);
+
+  const forgetSession = () => {
+    joinedRef.current = null;
+    clearSession();
+  };
 
   const applyJoinResponse = (res) => {
     setPlayerInfo(res.player);
     setQuizTitle(res.quizTitle || '');
     setPin(res.pin);
-    saveSession({ pin: res.pin, name: res.player.name, playerId: res.player.id });
+    setError('');
+    setHostOnline(res.hostConnected !== false);
+    setClosedMessage('');
+    const session = { pin: res.pin, name: res.player.name, playerId: res.player.id };
+    playerIdRef.current = res.player.id;
+    joinedRef.current = session;
+    saveSession(session);
 
     if (res.phase === 'countdown' && res.countdown) {
-      setCountdown(res.countdown);
-      setCountdownLeft(Math.max(1, Math.ceil((res.countdown.endsAt - Date.now()) / 1000)));
+      const nextCountdown = withLocalDeadline(res.countdown);
+      setCountdown(nextCountdown);
+      setCountdownLeft(Math.max(1, Math.ceil((nextCountdown.endsAt - Date.now()) / 1000)));
       setPhase('countdown');
     } else if (res.phase === 'question' && res.question) {
-      setQuestion(res.question);
-      setTimeLeft(Math.max(0, Math.ceil((res.question.endsAt - Date.now()) / 1000)));
+      const nextQuestion = withLocalDeadline(res.question);
+      setQuestion(nextQuestion);
+      setTimeLeft(Math.max(0, Math.ceil((nextQuestion.endsAt - Date.now()) / 1000)));
       if (res.answered) {
         setSelectedIndex(res.selectedIndex);
         setPhase('answered');
@@ -100,15 +119,18 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
     const socket = getSocket();
     socketRef.current = socket;
 
-    const onCountdown = (payload) => {
+    const onCountdown = (data) => {
+      const payload = withLocalDeadline(data);
       setCountdown(payload);
       lastCountdownTickRef.current = null;
       setCountdownLeft(Math.max(1, Math.ceil((payload.endsAt - Date.now()) / 1000)));
       setPhase('countdown');
     };
-    const onQuestion = (payload) => {
+    const onQuestion = (data) => {
+      const payload = withLocalDeadline(data);
       setQuestion(payload);
       setSelectedIndex(null);
+      setError('');
       setResult(null);
       setTimeLeft(Math.max(0, Math.ceil((payload.endsAt - Date.now()) / 1000)));
       setPhase('question');
@@ -121,52 +143,96 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
     };
     const onFinished = (data) => {
       setFinalData(data);
-      clearSession();
       setPhase('finished');
     };
     const onClosed = ({ message }) => {
       setClosedMessage(message || 'La partida ha terminado.');
-      clearSession();
-      setPhase('closed');
+      forgetSession();
+      // En el podio se conserva el resultado aunque el anfitrión cierre la sala
+      setPhase((current) => (current === 'finished' ? current : 'closed'));
     };
     const onKicked = ({ message }) => {
       setClosedMessage(message || 'El anfitrión te ha sacado de la sala.');
-      clearSession();
+      forgetSession();
       setPhase('closed');
     };
+
+    const onRematch = () => {
+      setResult(null);
+      setFinalData(null);
+      setSelectedIndex(null);
+      setError('');
+      setPhase('waiting');
+    };
+    const onHostStatus = ({ connected }) => setHostOnline(connected);
+
+    // Tras cada (re)conexión el servidor nos ve como un socket nuevo: hay que volver a entrar
+    const rejoin = () => {
+      const session = joinedRef.current;
+      if (!session) return;
+      socket.emit('player:join', session, (res) => {
+        if (joinedRef.current !== session) return;
+        if (res?.ok) {
+          applyJoinResponse(res);
+          return;
+        }
+        forgetSession();
+        setClosedMessage(res?.error || 'La partida ha terminado.');
+        // Si aún no habíamos entrado, se queda en el formulario para unirse
+        setPhase((current) => (current === 'join' || current === 'finished' ? current : 'closed'));
+      });
+    };
+    const onConnect = () => {
+      setOnline(true);
+      rejoin();
+    };
+    const onDisconnect = () => setOnline(false);
 
     socket.on('game:countdown', onCountdown);
     socket.on('game:question', onQuestion);
     socket.on('player:question_result', onResult);
     socket.on('game:finished', onFinished);
+    socket.on('game:rematch', onRematch);
     socket.on('room:closed', onClosed);
     socket.on('room:kicked', onKicked);
+    socket.on('room:replaced', onKicked);
+    socket.on('room:host_status', onHostStatus);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
 
     // Auto-reconexión si hay sesión guardada para el mismo PIN
     const saved = savedSessionRef.current;
     if (saved?.pin && saved?.playerId && (!initialPin || initialPin === saved.pin)) {
-      socket.emit(
-        'player:join',
-        { pin: saved.pin, name: saved.name, playerId: saved.playerId },
-        (res) => {
-          if (res?.ok && res?.reconnected) {
-            applyJoinResponse(res);
-          } else if (res?.error) {
-            clearSession();
-          }
-        }
-      );
+      joinedRef.current = { pin: saved.pin, name: saved.name, playerId: saved.playerId };
     }
+    // Si todavía no hay conexión, lo hará onConnect
+    if (socket.connected) rejoin();
 
     return () => {
       socket.off('game:countdown', onCountdown);
       socket.off('game:question', onQuestion);
       socket.off('player:question_result', onResult);
       socket.off('game:finished', onFinished);
+      socket.off('game:rematch', onRematch);
       socket.off('room:closed', onClosed);
       socket.off('room:kicked', onKicked);
+      socket.off('room:replaced', onKicked);
+      socket.off('room:host_status', onHostStatus);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
     };
   }, [initialPin]);
+
+  // Avisar al servidor al salir de la pantalla (el setTimeout ignora el remontaje de StrictMode)
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      setTimeout(() => {
+        if (!mountedRef.current) socketRef.current?.emit('player:leave');
+      }, 0);
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== 'countdown' || !countdown?.endsAt) return;
@@ -215,18 +281,28 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
 
   const handleAnswer = (idx) => {
     if (phase !== 'question') return;
+    if (!socketRef.current?.connected) {
+      setError('Sin conexión. En cuanto vuelva podrás responder.');
+      return;
+    }
     playAnswerSelect();
+    setError('');
     setSelectedIndex(idx);
     setPhase('answered');
-    socketRef.current?.emit('player:submit_answer', { pin, optionIndex: idx }, (res) => {
-      if (res?.error) {
+    socketRef.current.emit(
+      'player:submit_answer',
+      { pin, optionIndex: idx, questionIndex: question.questionIndex },
+      (res) => {
+        if (!res?.error) return;
+        // La respuesta no se ha guardado: permitir volver a intentarlo
         setError(res.error);
+        setPhase((current) => (current === 'answered' ? 'question' : current));
       }
-    });
+    );
   };
 
   const handleExitClick = () => {
-    clearSession();
+    forgetSession();
     onExit();
   };
 
@@ -240,7 +316,7 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
       : '#1e1b4b';
 
   return (
-    <div className="game-screen" style={{ background: bgByPhase, transition: 'background 0.25s ease' }}>
+    <div className="game-screen player-screen" style={{ background: bgByPhase, transition: 'background 0.25s ease' }}>
       <div className="game-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {playerInfo && (
@@ -272,6 +348,18 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
           </button>
         </div>
       </div>
+
+      {!online && phase !== 'finished' && phase !== 'closed' && (
+        <div className="connection-banner" role="status">
+          Conexión perdida. Reconectando…
+        </div>
+      )}
+
+      {online && !hostOnline && playerInfo && phase !== 'finished' && phase !== 'closed' && (
+        <div className="connection-banner" role="status">
+          El anfitrión ha perdido la conexión. Esperando a que vuelva…
+        </div>
+      )}
 
       {phase === 'join' && (
         <div className="player-center">
@@ -401,6 +489,12 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
             {question.text}
           </div>
 
+          {error && (
+            <div className="error-banner" role="alert" style={{ margin: '0 16px 4px' }}>
+              {error}
+            </div>
+          )}
+
           <div className="player-options">
             {question.options.map((opt, idx) => {
               const style = OPTION_STYLES[idx];
@@ -462,10 +556,15 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
                 {result.answered ? 'Incorrecto' : '¡Se acabó el tiempo!'}
               </h2>
               <p style={{ opacity: 0.9, margin: 0 }}>
-                La correcta era la {OPTION_STYLES[result.correctIndex]?.shape}
+                La correcta era{' '}
+                <strong>
+                  {OPTION_STYLES[result.correctIndex]?.shape} {result.correctText}
+                </strong>
               </p>
             </>
           )}
+
+          {result.explanation && <p className="answer-explanation">{result.explanation}</p>}
 
           <div
             style={{
@@ -503,10 +602,13 @@ export default function PlayerGame({ initialPin = '', defaultName = '', onExit }
               </div>
             </div>
           ) : null}
+          <p style={{ opacity: 0.85, margin: 0, maxWidth: 340 }}>
+            {closedMessage || 'Quédate aquí si queréis revancha: el anfitrión puede lanzarla con el mismo PIN.'}
+          </p>
           <button
             className="btn btn-lg"
             style={{ background: '#fff', color: '#312e81', marginTop: 10 }}
-            onClick={onExit}
+            onClick={handleExitClick}
           >
             Volver al inicio
           </button>

@@ -451,6 +451,35 @@ textarea {
   font-weight: 500;
 }
 
+.connection-banner {
+  background: #fbbf24;
+  color: #451a03;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 8px 14px;
+}
+
+.answer-explanation {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 60ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* La pantalla del jugador siempre tiene fondo oscuro, también con el tema claro */
+.game-screen.player-screen {
+  color: #fff;
+}
+
+.game-screen.player-screen .game-topbar {
+  background: rgba(0, 0, 0, 0.22);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
 /* Home Hero */
 .hero {
   background: var(--bg-hero);
@@ -1036,6 +1065,10 @@ textarea {
 .option-tile:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.option-tile:disabled {
+  cursor: default;
 }
 
 .option-tile.dimmed {

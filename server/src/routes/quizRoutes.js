@@ -2,6 +2,7 @@ import express from 'express';
 import { config } from '../config.js';
 import { quizRepository } from '../repositories/quizRepository.js';
 import { requireAuth } from '../auth/authAdapter.js';
+import { shuffleArray, shuffleQuestionOptions } from '../utils/shuffle.js';
 
 export const quizRouter = express.Router();
 
@@ -28,28 +29,28 @@ function normalizeImportedQuestion(raw, defaultCategory = '') {
   const points = Number(raw.points ?? 1000) || 1000;
   const category = String(raw.category ?? raw.eac ?? defaultCategory ?? '').trim();
 
+  const explanation = String(raw.explanation ?? raw.explicacion ?? '').trim();
+
   if (!text || options.filter(Boolean).length < 2) return null;
-  return { text, options, correctIndex, timeLimit, points, ...(category ? { category } : {}) };
-}
-
-function shuffleArray(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function shuffleQuestionOptions(q) {
-  const tagged = q.options.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
-  const shuffled = shuffleArray(tagged);
-  const newCorrect = shuffled.findIndex((item) => item.isCorrect);
   return {
-    ...q,
-    options: shuffled.map((item) => item.text),
-    correctIndex: newCorrect >= 0 ? newCorrect : 0,
+    text,
+    options,
+    correctIndex,
+    timeLimit,
+    points,
+    ...(category ? { category } : {}),
+    ...(explanation ? { explanation } : {}),
   };
+}
+
+function getQuestionsError(questions) {
+  if (!Array.isArray(questions) || questions.length === 0) {
+    return 'El test debe tener al menos una pregunta.';
+  }
+  if (questions.some((q) => !q || typeof q !== 'object' || Array.isArray(q))) {
+    return 'Hay preguntas con un formato no válido.';
+  }
+  return null;
 }
 
 function resolveOrCreateSubject({ subjectId, subjectName, ownerId }) {
@@ -237,8 +238,9 @@ quizRouter.post('/', (req, res) => {
   if (!subjectId || !quizRepository.getSubject(subjectId, ownerId)) {
     return res.status(400).json({ error: 'Debes seleccionar una asignatura válida.' });
   }
-  if (!Array.isArray(questions) || questions.length === 0) {
-    return res.status(400).json({ error: 'El test debe tener al menos una pregunta.' });
+  const questionsError = getQuestionsError(questions);
+  if (questionsError) {
+    return res.status(400).json({ error: questionsError });
   }
   const created = quizRepository.createQuiz({ subjectId, title, description, questions, ownerId });
   res.status(201).json(created);
@@ -253,8 +255,9 @@ quizRouter.put('/:id', (req, res) => {
   if (subjectId !== undefined && !quizRepository.getSubject(subjectId, ownerId)) {
     return res.status(400).json({ error: 'Asignatura inválida.' });
   }
-  if (questions !== undefined && (!Array.isArray(questions) || questions.length === 0)) {
-    return res.status(400).json({ error: 'El test debe tener al menos una pregunta.' });
+  const questionsError = questions === undefined ? null : getQuestionsError(questions);
+  if (questionsError) {
+    return res.status(400).json({ error: questionsError });
   }
   const updated = quizRepository.updateQuiz(req.params.id, req.body || {}, ownerId);
   if (!updated) {

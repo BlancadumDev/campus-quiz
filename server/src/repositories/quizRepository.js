@@ -13,7 +13,7 @@ const SCORE_SCALE_VERSION = 2;
  * Diseñado con métodos claros para poder sustituirlo fácilmente por SQLite o PostgreSQL
  * cuando el proyecto se despliegue en el campus.
  */
-class QuizRepository {
+export class QuizRepository {
   constructor(filePath) {
     this.filePath = filePath;
     this.data = { users: [], subjects: [], quizzes: [], friendRequests: [], history: [], meta: {} };
@@ -33,7 +33,10 @@ class QuizRepository {
         subjects: seed.subjects || [],
         quizzes: seed.quizzes || [],
         friendRequests: [],
-        meta: { authSecret: crypto.randomBytes(32).toString('hex') },
+        meta: {
+          authSecret: crypto.randomBytes(32).toString('hex'),
+          scoreScaleVersion: SCORE_SCALE_VERSION,
+        },
       };
       this._persist();
       return;
@@ -67,14 +70,21 @@ class QuizRepository {
         this.data.meta.scoreScaleVersion = SCORE_SCALE_VERSION;
         this._persist();
       }
-    } catch {
+    } catch (err) {
+      // Nunca sobrescribir datos ilegibles sin guardar antes una copia para poder recuperarlos
+      const backup = `${this.filePath}.danado-${Date.now()}`;
+      fs.copyFileSync(this.filePath, backup);
+      console.error(`No se pudo leer la base de datos (${err.message}). Copia guardada en ${backup}`);
       const seed = buildSeedData();
       this.data = {
         users: [],
         subjects: seed.subjects || [],
         quizzes: seed.quizzes || [],
         friendRequests: [],
-        meta: { authSecret: crypto.randomBytes(32).toString('hex') },
+        meta: {
+          authSecret: crypto.randomBytes(32).toString('hex'),
+          scoreScaleVersion: SCORE_SCALE_VERSION,
+        },
       };
       this._persist();
     }
@@ -90,7 +100,10 @@ class QuizRepository {
   }
 
   _persist() {
-    fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf-8');
+    // Escribir aparte y renombrar: un corte a mitad no deja el archivo a medias
+    const tmpPath = `${this.filePath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(this.data, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, this.filePath);
   }
 
   // ---- Usuarios ----
@@ -387,6 +400,7 @@ class QuizRepository {
       const timeLimit = Math.min(120, Math.max(5, Number(q.timeLimit) || 20));
       const points = Math.min(2000, Math.max(100, Number(q.points) || 1000));
       const category = String(q.category ?? q.eac ?? '').trim();
+      const explanation = String(q.explanation ?? '').trim().slice(0, 600);
       return {
         id: q.id || crypto.randomUUID(),
         text: String(q.text || '').trim(),
@@ -395,6 +409,7 @@ class QuizRepository {
         timeLimit,
         points,
         ...(category ? { category } : {}),
+        ...(explanation ? { explanation } : {}),
       };
     });
   }

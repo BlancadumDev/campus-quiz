@@ -48,6 +48,14 @@ Para desarrollo en vivo (hot reload):
 - Terminal 1: `npm run dev:server`
 - Terminal 2: `npm run dev:client` (abre en `http://localhost:5173`)
 
+## Pruebas
+
+```bash
+npm test
+```
+
+Ejecuta las pruebas del servidor (`server/test`) y del cliente (`client/test`): partidas en tiempo real, reconexión, API, permisos, datos y casos de error. Usan una base de datos temporal, nunca la real.
+
 ## Cómo está preparado para integrarse en tu campus en el futuro
 
 1. **Capa de datos desacoplada** ([quizRepository.js](server/src/repositories/quizRepository.js)):

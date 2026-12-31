@@ -14,8 +14,9 @@ import {
   X,
   Flame,
   Share2,
+  RotateCcw,
 } from 'lucide-react';
-import { getSocket } from '../socket.js';
+import { getSocket, withLocalDeadline } from '../socket.js';
 import { api } from '../api.js';
 import { OPTION_STYLES } from '../constants.js';
 import {
@@ -40,11 +41,34 @@ const CONFETTI_PIECES = Array.from({ length: 48 }, (_, i) => ({
   drift: `${((i % 2 === 0 ? 1 : -1) * (20 + (i * 11) % 50))}px`,
 }));
 
-export default function HostGame({ quizId, onExit }) {
+const HOST_SESSION_KEY = 'campusquiz_host_session';
+
+function loadHostSession(quizId) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(HOST_SESSION_KEY) || 'null');
+    return saved?.quizId === quizId ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveHostSession(data) {
+  try {
+    if (data) sessionStorage.setItem(HOST_SESSION_KEY, JSON.stringify(data));
+    else sessionStorage.removeItem(HOST_SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export default function HostGame({ quizId, defaultName = '', onExit }) {
   const socketRef = useRef(null);
   const prevPlayerCountRef = useRef(0);
   const lastCountdownTickRef = useRef(null);
   const lastUrgentTickRef = useRef(null);
+  const sessionRef = useRef(null); // { quizId, pin, hostKey }
+  const applyHostStateRef = useRef(null);
+  const mountedRef = useRef(false);
 
   const [phase, setPhase] = useState('creating'); // creating | lobby | countdown | question | reveal | finished | error
   const [error, setError] = useState('');
@@ -63,6 +87,12 @@ export default function HostGame({ quizId, onExit }) {
   const [results, setResults] = useState(null);
   const [finalData, setFinalData] = useState(null);
   const [podiumStep, setPodiumStep] = useState(0);
+  const [online, setOnline] = useState(true);
+  const [selectedIndex, setSelectedIndex] = useState(null);
+  const [myResult, setMyResult] = useState(null);
+  const [answerError, setAnswerError] = useState('');
+
+  const isPlaying = players.some((p) => p.isHost);
 
   // Construimos la URL del QR: si el anfitrión está en localhost, intentamos usar la IP LAN
   useEffect(() => {
@@ -92,16 +122,21 @@ export default function HostGame({ quizId, onExit }) {
       prevPlayerCountRef.current = list.length;
       setPlayers(list);
     };
-    const onCountdown = (payload) => {
+    const onCountdown = (data) => {
+      const payload = withLocalDeadline(data);
       setCountdown(payload);
       lastCountdownTickRef.current = null;
       const left = Math.max(1, Math.ceil((payload.endsAt - Date.now()) / 1000));
       setCountdownLeft(left);
       setPhase('countdown');
     };
-    const onQuestion = (payload) => {
+    const onQuestion = (data) => {
+      const payload = withLocalDeadline(data);
       setQuestion(payload);
       setResults(null);
+      setSelectedIndex(null);
+      setMyResult(null);
+      setAnswerError('');
       lastUrgentTickRef.current = null;
       setAnswerProgress({ answeredCount: 0, totalPlayers: payload.totalPlayers || 0 });
       setTimeLeft(Math.max(0, Math.ceil((payload.endsAt - Date.now()) / 1000)));
@@ -120,6 +155,83 @@ export default function HostGame({ quizId, onExit }) {
       setPhase('finished');
     };
 
+    let replaced = false;
+    const onMyResult = (data) => setMyResult(data);
+    const onReplaced = ({ message }) => {
+      replaced = true;
+      sessionRef.current = null;
+      setError(message);
+      setPhase('error');
+    };
+
+    let active = true;
+
+    const applyHostState = (state) => {
+      sessionRef.current = { quizId, pin: state.pin, hostKey: state.hostKey };
+      saveHostSession(sessionRef.current);
+      setPin(state.pin);
+      setQuiz(state.quiz);
+      setPlayers(state.players || []);
+      prevPlayerCountRef.current = (state.players || []).length;
+      setAnswerProgress(state.progress);
+      setSelectedIndex(state.answered ? state.selectedIndex : null);
+      setMyResult(state.result || null);
+      setAnswerError('');
+      if (state.countdown) setCountdown(withLocalDeadline(state.countdown));
+      if (state.question) {
+        const nextQuestion = withLocalDeadline(state.question);
+        setQuestion(nextQuestion);
+        setTimeLeft(Math.max(0, Math.ceil((nextQuestion.endsAt - Date.now()) / 1000)));
+      }
+      if (state.results) setResults(state.results);
+      if (state.finalData) setFinalData(state.finalData);
+      setPhase(state.phase);
+    };
+
+    applyHostStateRef.current = applyHostState;
+
+    const createRoom = () => {
+      socket.emit('host:create_room', { quizId }, (res) => {
+        if (!active) return;
+        if (res?.error) {
+          setError(res.error);
+          setPhase('error');
+          return;
+        }
+        applyHostState(res);
+      });
+    };
+
+    // Recupera la sala si ya existía (corte de conexión o recarga); si no, crea una nueva
+    const enterRoom = () => {
+      const wasInRoom = Boolean(sessionRef.current);
+      const session = sessionRef.current || loadHostSession(quizId);
+      if (!session) {
+        createRoom();
+        return;
+      }
+      socket.emit('host:resume_room', { pin: session.pin, hostKey: session.hostKey }, (res) => {
+        if (!active) return;
+        if (!res?.error) {
+          applyHostState(res);
+          return;
+        }
+        sessionRef.current = null;
+        saveHostSession(null);
+        if (wasInRoom) {
+          setError('La sala se ha cerrado porque se perdió la conexión demasiado tiempo.');
+          setPhase('error');
+        } else {
+          createRoom();
+        }
+      });
+    };
+    const onConnect = () => {
+      setOnline(true);
+      if (!replaced) enterRoom();
+    };
+    const onDisconnect = () => setOnline(false);
+
     socket.on('room:players_updated', onPlayersUpdated);
     socket.on('game:countdown', onCountdown);
     socket.on('game:question', onQuestion);
@@ -127,20 +239,19 @@ export default function HostGame({ quizId, onExit }) {
     socket.on('game:question_results', onQuestionResults);
     socket.on('game:finished', onFinished);
 
-    socket.emit('host:create_room', { quizId }, (res) => {
-      if (res?.error) {
-        setError(res.error);
-        setPhase('error');
-        return;
-      }
-      setPin(res.pin);
-      setQuiz(res.quiz);
-      setPlayers(res.players || []);
-      prevPlayerCountRef.current = (res.players || []).length;
-      setPhase('lobby');
-    });
+    socket.on('player:question_result', onMyResult);
+    socket.on('room:replaced', onReplaced);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+
+    if (socket.connected) enterRoom();
 
     return () => {
+      active = false;
+      socket.off('player:question_result', onMyResult);
+      socket.off('room:replaced', onReplaced);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
       socket.off('room:players_updated', onPlayersUpdated);
       socket.off('game:countdown', onCountdown);
       socket.off('game:question', onQuestion);
@@ -149,6 +260,25 @@ export default function HostGame({ quizId, onExit }) {
       socket.off('game:finished', onFinished);
     };
   }, [quizId]);
+
+  const closeRoom = () => {
+    const session = sessionRef.current;
+    if (!session) return;
+    sessionRef.current = null;
+    saveHostSession(null);
+    socketRef.current?.emit('host:close_room', { pin: session.pin });
+  };
+
+  // Cerrar la sala también al salir con «Atrás» (el setTimeout ignora el remontaje de StrictMode)
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      setTimeout(() => {
+        if (!mountedRef.current) closeRoom();
+      }, 0);
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== 'countdown' || !countdown?.endsAt) return;
@@ -259,6 +389,33 @@ export default function HostGame({ quizId, onExit }) {
     });
   };
 
+  const handleTogglePlaying = () => {
+    setError('');
+    socketRef.current?.emit(
+      'host:set_playing',
+      { pin, playing: !isPlaying, name: defaultName },
+      (res) => {
+        if (res?.error) setError(res.error);
+      }
+    );
+  };
+
+  const handleAnswer = (idx) => {
+    if (!isPlaying || selectedIndex !== null || phase !== 'question') return;
+    if (!socketRef.current?.connected) return;
+    setAnswerError('');
+    setSelectedIndex(idx);
+    socketRef.current.emit(
+      'player:submit_answer',
+      { pin, optionIndex: idx, questionIndex: question.questionIndex },
+      (res) => {
+        if (!res?.error) return;
+        setAnswerError(res.error);
+        setSelectedIndex(null);
+      }
+    );
+  };
+
   const handleEndQuestion = () => {
     socketRef.current?.emit('host:end_question', { pin });
   };
@@ -267,10 +424,16 @@ export default function HostGame({ quizId, onExit }) {
     socketRef.current?.emit('host:next_question', { pin });
   };
 
+  const handleRematch = () => {
+    setError('');
+    socketRef.current?.emit('host:rematch', { pin }, (res) => {
+      if (res?.error) setError(res.error);
+      else applyHostStateRef.current?.(res);
+    });
+  };
+
   const handleExit = () => {
-    if (pin) {
-      socketRef.current?.emit('host:close_room', { pin });
-    }
+    closeRoom();
     onExit();
   };
 
@@ -305,6 +468,12 @@ export default function HostGame({ quizId, onExit }) {
           </button>
         </div>
       </div>
+
+      {!online && phase !== 'finished' && phase !== 'error' && (
+        <div className="connection-banner" role="status">
+          Conexión perdida. Reconectando…
+        </div>
+      )}
 
       {phase === 'creating' && (
         <div className="player-center">
@@ -390,6 +559,26 @@ export default function HostGame({ quizId, onExit }) {
                 </button>
               </div>
 
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  marginTop: 16,
+                  fontSize: 15,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isPlaying}
+                  onChange={handleTogglePlaying}
+                  style={{ width: 18, height: 18 }}
+                />
+                Yo también juego
+              </label>
+
               {players.length === 0 ? (
                 <p style={{ opacity: 0.72, margin: '18px 0 4px', fontSize: 15 }}>
                   Esperando a que tus compañeros escaneen el QR o introduzcan el PIN...
@@ -397,9 +586,9 @@ export default function HostGame({ quizId, onExit }) {
               ) : (
                 <div className="players-chip-list">
                   {players.map((p) => (
-                    <span key={p.id} className="player-chip player-chip-host" style={{ background: p.color }}>
-                      <span>{p.name}</span>
-                      <button
+                    <span key={p.id} className="player-chip player-chip-host" style={{ background: p.color, opacity: p.connected ? 1 : 0.5 }}>
+                      <span>{p.name}{p.isHost ? ' (tú)' : ''}{p.connected ? '' : ' · sin conexión'}</span>
+                      {!p.isHost && <button
                         type="button"
                         className="player-chip-kick"
                         title={`Expulsar a ${p.name}`}
@@ -407,7 +596,7 @@ export default function HostGame({ quizId, onExit }) {
                         onClick={() => handleKick(p.id)}
                       >
                         <X size={13} />
-                      </button>
+                      </button>}
                     </span>
                   ))}
                 </div>
@@ -456,7 +645,8 @@ export default function HostGame({ quizId, onExit }) {
             Pregunta {countdown.questionIndex + 1} de {countdown.totalQuestions}
           </span>
           <div className="question-box" style={{ maxWidth: 820, width: '100%' }}>
-            {countdown.text}
+            {/* Si el anfitrión juega, no debe leer la pregunta antes que los demás */}
+            {isPlaying ? '¡Atento! La pregunta sale en nada...' : countdown.text}
           </div>
           <div key={countdownLeft} className="countdown-number">
             {countdownLeft > 0 ? countdownLeft : '¡Ya!'}
@@ -511,18 +701,28 @@ export default function HostGame({ quizId, onExit }) {
 
           <div className="question-box">{question.text}</div>
 
+          {answerError && <div className="error-banner" role="alert">{answerError}</div>}
+          {isPlaying && selectedIndex !== null && (
+            <p style={{ margin: 0, textAlign: 'center', fontWeight: 700 }}>
+              Respuesta enviada. Esperando a los demás...
+            </p>
+          )}
+
           <div className="options-grid">
             {question.options.map((opt, idx) => {
               const style = OPTION_STYLES[idx];
               return (
-                <div
+                <button
                   key={idx}
-                  className="option-tile"
-                  style={{ background: style.bg, cursor: 'default' }}
+                  type="button"
+                  className={`option-tile ${selectedIndex !== null && selectedIndex !== idx ? 'dimmed' : ''}`}
+                  style={{ background: style.bg }}
+                  disabled={!isPlaying || selectedIndex !== null}
+                  onClick={() => handleAnswer(idx)}
                 >
                   <span className="option-shape">{style.shape}</span>
                   <span>{opt}</span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -537,6 +737,15 @@ export default function HostGame({ quizId, onExit }) {
                 Pregunta {results.questionIndex + 1} de {results.totalQuestions} · {results.answeredCount}/{results.totalPlayers} respondieron
               </div>
               <h2 style={{ fontSize: 24, marginTop: 2 }}>{question.text}</h2>
+              {isPlaying && myResult && (
+                <div style={{ fontWeight: 800, marginTop: 4 }}>
+                  {myResult.isCorrect
+                    ? `Tú: ¡correcto! +${myResult.pointsEarned} pts`
+                    : myResult.answered
+                      ? 'Tú: incorrecto'
+                      : 'Tú: sin responder'}
+                </div>
+              )}
             </div>
 
             <button
@@ -584,6 +793,11 @@ export default function HostGame({ quizId, onExit }) {
                 <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
                   {OPTION_STYLES[results.correctIndex]?.shape} {question.options[results.correctIndex]}
                 </div>
+                {results.explanation && (
+                  <p className="answer-explanation" style={{ color: '#475569' }}>
+                    {results.explanation}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -713,7 +927,30 @@ export default function HostGame({ quizId, onExit }) {
             </div>
           )}
 
-          <div style={{ marginTop: 12, position: 'relative', zIndex: 2 }}>
+          {error && (
+            <div className="error-banner" role="alert" style={{ position: 'relative', zIndex: 2 }}>
+              {error}
+            </div>
+          )}
+
+          <div
+            style={{
+              marginTop: 12,
+              position: 'relative',
+              zIndex: 2,
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <button
+              className="btn btn-lg"
+              style={{ background: '#22c55e', color: '#052e16', fontWeight: 800 }}
+              onClick={handleRematch}
+            >
+              <RotateCcw size={18} /> Revancha
+            </button>
             <button className="btn btn-lg" style={{ background: '#fff', color: '#312e81' }} onClick={handleExit}>
               Volver a mis tests
             </button>

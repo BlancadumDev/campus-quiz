@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { resolveUserFromHeaders } from '../auth/authAdapter.js';
 import { quizRepository } from '../repositories/quizRepository.js';
+import { shuffleQuizQuestions } from '../utils/shuffle.js';
 
 const AVATAR_COLORS = [
   '#ef4444', '#f97316', '#f59e0b', '#10b981',
@@ -40,10 +42,12 @@ function sanitizePlayersForLobby(room) {
     name: p.name,
     color: p.color,
     connected: p.connected,
+    isHost: Boolean(p.isHost),
   }));
 }
 
-const COUNTDOWN_MS = 3000;
+const COUNTDOWN_MS = config.countdownMs;
+const ANSWER_GRACE_MS = config.answerGraceMs;
 
 function generatePlayerId() {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
@@ -59,6 +63,155 @@ export function setupGameSocket(io) {
     }
   }
 
+  function closeRoom(room, message) {
+    clearRoomTimer(room);
+    clearTimeout(room.hostGraceTimer);
+    io.to(room.pin).emit('room:closed', { message });
+    io.in(room.pin).socketsLeave(room.pin);
+    rooms.delete(room.pin);
+  }
+
+  function emitPlayers(room) {
+    io.to(room.hostSocketId).emit('room:players_updated', {
+      players: sanitizePlayersForLobby(room),
+    });
+  }
+
+  function createPlayer(room, { id, userId, socketId, name, isHost = false }) {
+    const player = {
+      id,
+      userId,
+      socketId,
+      name,
+      isHost,
+      color: AVATAR_COLORS[room.players.size % AVATAR_COLORS.length],
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      correctCount: 0,
+      lastEarned: 0,
+      connected: true,
+      disconnectedAt: 0,
+    };
+    room.players.set(player.id, player);
+    return player;
+  }
+
+  function isNameTaken(room, name) {
+    return Array.from(room.players.values()).some(
+      (p) => p.name.toLowerCase() === name.toLowerCase()
+    );
+  }
+
+  // Jugadores a los que la ronda debe esperar: conectados o con un corte muy reciente
+  function isExpectedToAnswer(player) {
+    return player.connected || Date.now() - player.disconnectedAt < ANSWER_GRACE_MS;
+  }
+
+  function buildAnswerProgress(room) {
+    const counted = Array.from(room.players.values()).filter(
+      (p) => p.connected || room.currentAnswers.has(p.id)
+    );
+    return { answeredCount: room.currentAnswers.size, totalPlayers: counted.length };
+  }
+
+  function endQuestionIfEveryoneAnswered(room) {
+    if (rooms.get(room.pin) !== room || room.phase !== 'question') return;
+    const players = Array.from(room.players.values());
+    if (!players.some((p) => p.connected)) return;
+    const pending = players.some((p) => isExpectedToAnswer(p) && !room.currentAnswers.has(p.id));
+    if (!pending) endCurrentQuestion(room.pin);
+  }
+
+  function markDisconnected(room, player, { left = false } = {}) {
+    player.connected = false;
+    player.disconnectedAt = left ? 0 : Date.now();
+
+    if (room.phase === 'lobby') {
+      if (left) {
+        room.players.delete(player.id);
+      } else {
+        const since = player.disconnectedAt;
+        setTimeout(() => {
+          if (rooms.get(room.pin) !== room || room.phase !== 'lobby') return;
+          if (player.connected || player.disconnectedAt !== since) return;
+          room.players.delete(player.id);
+          emitPlayers(room);
+        }, config.reconnectGraceMs).unref();
+      }
+    }
+    emitPlayers(room);
+
+    if (room.phase === 'question') {
+      io.to(room.hostSocketId).emit('game:answer_progress', buildAnswerProgress(room));
+      if (left) endQuestionIfEveryoneAnswered(room);
+      else setTimeout(() => endQuestionIfEveryoneAnswered(room), ANSWER_GRACE_MS + 50).unref();
+    }
+  }
+
+  // Un socket solo participa en una sala: al entrar en otra, abandona la anterior
+  function leaveCurrentRoom(socket) {
+    const { pin, role, playerId } = socket.data;
+    socket.data.pin = null;
+    socket.data.role = null;
+    socket.data.playerId = null;
+    if (!pin) return;
+    socket.leave(pin);
+    const room = rooms.get(pin);
+    if (!room) return;
+
+    if (role === 'host') {
+      if (room.hostSocketId === socket.id) closeRoom(room, 'El anfitrión ha cerrado la sala.');
+      return;
+    }
+    const player = room.players.get(playerId);
+    if (player && player.socketId === socket.id) markDisconnected(room, player, { left: true });
+  }
+
+  // Expulsa de la sala a un socket antiguo cuando la misma persona entra desde otro
+  function detachOldSocket(room, oldSocketId, socket) {
+    if (!oldSocketId || oldSocketId === socket.id) return;
+    const old = io.sockets.sockets.get(oldSocketId);
+    if (!old) return;
+    old.leave(room.pin);
+    old.data.pin = null;
+    old.data.role = null;
+    old.data.playerId = null;
+    old.emit('room:replaced', { message: 'Has abierto esta partida en otra pestaña o dispositivo.' });
+  }
+
+  // Estado de la fase actual, para quien vuelve a entrar en la sala
+  function buildPhaseSnapshot(room, player) {
+    const snapshot = { phase: room.phase };
+    if (room.phase === 'countdown') {
+      snapshot.countdown = buildCountdownPayload(room);
+    } else if (room.phase === 'question' || room.phase === 'reveal') {
+      snapshot.question = buildQuestionPayload(room);
+      const answer = player && room.currentAnswers.get(player.id);
+      if (answer) {
+        snapshot.answered = true;
+        snapshot.selectedIndex = answer.optionIndex;
+      }
+      if (room.phase === 'reveal' && player) {
+        snapshot.result = buildPlayerResult(room, player, room.lastRankById);
+      }
+    } else if (room.phase === 'finished') {
+      snapshot.finalData = room.lastFinalData;
+    }
+    return snapshot;
+  }
+
+  function buildCountdownPayload(room) {
+    return {
+      questionIndex: room.currentQuestionIndex,
+      totalQuestions: room.quiz.questions.length,
+      text: room.quiz.questions[room.currentQuestionIndex].text,
+      endsAt: room.countdownEndsAt,
+      serverNow: Date.now(),
+      durationMs: COUNTDOWN_MS,
+    };
+  }
+
   function buildQuestionPayload(room) {
     const question = room.quiz.questions[room.currentQuestionIndex];
     const connectedCount = Array.from(room.players.values()).filter((p) => p.connected).length;
@@ -69,6 +222,7 @@ export function setupGameSocket(io) {
       options: question.options,
       timeLimit: question.timeLimit,
       endsAt: room.questionEndsAt,
+      serverNow: Date.now(),
       totalPlayers: connectedCount,
     };
   }
@@ -80,6 +234,8 @@ export function setupGameSocket(io) {
       answered: Boolean(answer),
       selectedIndex: answer ? answer.optionIndex : null,
       correctIndex: question.correctIndex,
+      correctText: question.options[question.correctIndex],
+      explanation: question.explanation || '',
       isCorrect: answer ? answer.isCorrect : false,
       pointsEarned: answer ? answer.pointsEarned : 0,
       totalScore: player.score,
@@ -110,17 +266,19 @@ export function setupGameSocket(io) {
     room.lastRankById = rankById;
 
     // Emitir resultado detallado al anfitrión
-    io.to(room.hostSocketId).emit('game:question_results', {
+    room.lastResults = {
       questionIndex: room.currentQuestionIndex,
       totalQuestions: room.quiz.questions.length,
       correctIndex: question.correctIndex,
+      explanation: question.explanation || '',
       distribution,
       answeredCount: room.currentAnswers.size,
       totalPlayers: room.players.size,
       leaderboard: leaderboard.slice(0, 10),
       fullLeaderboardCount: leaderboard.length,
       isLastQuestion: room.currentQuestionIndex >= room.quiz.questions.length - 1,
-    });
+    };
+    io.to(room.hostSocketId).emit('game:question_results', room.lastResults);
 
     // Emitir resultado personal a cada jugador
     for (const player of room.players.values()) {
@@ -174,13 +332,7 @@ export function setupGameSocket(io) {
     room.currentQuestionIndex = questionIndex;
     room.countdownEndsAt = Date.now() + COUNTDOWN_MS;
 
-    io.to(pin).emit('game:countdown', {
-      questionIndex,
-      totalQuestions: room.quiz.questions.length,
-      text: question.text,
-      endsAt: room.countdownEndsAt,
-      durationMs: COUNTDOWN_MS,
-    });
+    io.to(pin).emit('game:countdown', buildCountdownPayload(room));
 
     room.timer = setTimeout(() => {
       beginQuestionRound(pin, questionIndex);
@@ -196,14 +348,19 @@ export function setupGameSocket(io) {
     const leaderboard = getLeaderboard(room);
     for (const player of room.players.values()) {
       if (player.userId && config.authMode !== 'open') {
-        quizRepository.recordUserScore(player.userId, player.score, 'group', {
-          quizId: room.quiz.id || null,
-          quizTitle: room.quiz.title || 'Partida en equipo',
-          subjectName: room.quiz.subject?.name || '',
-          correctCount: player.correctCount || 0,
-          totalQuestions: room.quiz.questions?.length || 0,
-          bestStreak: player.streak || 0,
-        });
+        // Si no se puede guardar, la partida debe terminar igualmente para todos
+        try {
+          quizRepository.recordUserScore(player.userId, player.score, 'group', {
+            quizId: room.quiz.id || null,
+            quizTitle: room.quiz.title || 'Partida en equipo',
+            subjectName: room.quiz.subject?.name || '',
+            correctCount: player.correctCount || 0,
+            totalQuestions: room.quiz.questions?.length || 0,
+            bestStreak: player.bestStreak || 0,
+          });
+        } catch (err) {
+          console.error('No se pudo guardar la puntuación:', err);
+        }
       }
     }
     room.lastFinalData = {
@@ -216,10 +373,47 @@ export function setupGameSocket(io) {
     io.to(pin).emit('game:finished', room.lastFinalData);
   }
 
+  function getHostPlayer(room) {
+    return Array.from(room.players.values()).find((p) => p.isHost) || null;
+  }
+
+  function buildHostState(room) {
+    const { quiz } = room;
+    return {
+      pin: room.pin,
+      hostKey: room.hostKey,
+      quiz: {
+        id: quiz.id,
+        title: quiz.title,
+        description: quiz.description,
+        subject: quiz.subject,
+        questionCount: quiz.questions.length,
+      },
+      players: sanitizePlayersForLobby(room),
+      progress: buildAnswerProgress(room),
+      results: room.phase === 'reveal' ? room.lastResults : null,
+      ...buildPhaseSnapshot(room, getHostPlayer(room)),
+    };
+  }
+
   io.on('connection', (socket) => {
+    // Los mensajes vienen de fuera: uno mal formado no debe tumbar el servidor para todos
+    const on = (event, handler) => {
+      socket.on(event, (payload, ack) => {
+        const callback = [payload, ack].find((arg) => typeof arg === 'function');
+        const data = payload && typeof payload === 'object' ? payload : {};
+        try {
+          handler(data, callback);
+        } catch (err) {
+          console.error(`Error al procesar ${event}:`, err);
+          callback?.({ error: 'Se ha producido un error inesperado.' });
+        }
+      });
+    };
+
     // ---- Anfitrión ----
 
-    socket.on('host:create_room', ({ quizId }, callback) => {
+    on('host:create_room', ({ quizId }, callback) => {
       const hostUser = resolveUserFromHeaders(socket.handshake?.headers);
       if (config.authMode !== 'open' && !hostUser) {
         const err = { error: 'Debes iniciar sesión para presentar un test.' };
@@ -239,10 +433,14 @@ export function setupGameSocket(io) {
         return;
       }
 
+      leaveCurrentRoom(socket);
       const pin = generatePin(rooms);
       const room = {
         pin,
         hostSocketId: socket.id,
+        hostKey: randomUUID(), // secreto para que solo el anfitrión pueda recuperar la sala
+        hostConnected: true,
+        hostGraceTimer: null,
         quiz,
         phase: 'lobby',
         players: new Map(),
@@ -258,27 +456,79 @@ export function setupGameSocket(io) {
       socket.data.pin = pin;
       socket.data.role = 'host';
 
-      const payload = {
-        pin,
-        quiz: {
-          id: quiz.id,
-          title: quiz.title,
-          description: quiz.description,
-          subject: quiz.subject,
-          questionCount: quiz.questions.length,
-        },
-        players: [],
-      };
-      if (callback) callback(payload);
+      if (callback) callback(buildHostState(room));
     });
 
-    socket.on('host:start_game', ({ pin }, callback) => {
+    // Recuperar la sala tras un corte de conexión o una recarga de la página
+    on('host:resume_room', ({ pin, hostKey }, callback) => {
+      const room = rooms.get(pin);
+      if (!room || !hostKey || room.hostKey !== hostKey) {
+        if (callback) callback({ error: 'La sala ya no está disponible.' });
+        return;
+      }
+      if (socket.data.pin !== pin) leaveCurrentRoom(socket);
+      detachOldSocket(room, room.hostSocketId, socket);
+
+      clearTimeout(room.hostGraceTimer);
+      room.hostSocketId = socket.id;
+      room.hostConnected = true;
+      socket.join(pin);
+      socket.data.pin = pin;
+      socket.data.role = 'host';
+
+      const hostPlayer = getHostPlayer(room);
+      if (hostPlayer) {
+        hostPlayer.socketId = socket.id;
+        hostPlayer.connected = true;
+        socket.data.playerId = hostPlayer.id;
+      }
+
+      socket.to(pin).emit('room:host_status', { connected: true });
+      if (callback) callback(buildHostState(room));
+    });
+
+    // El anfitrión decide si, además de presentar, también juega
+    on('host:set_playing', ({ pin, playing, name }, callback) => {
+      const room = rooms.get(pin);
+      if (!room || room.hostSocketId !== socket.id || room.phase !== 'lobby') {
+        if (callback) callback({ error: 'Ahora no se puede cambiar.' });
+        return;
+      }
+      const current = getHostPlayer(room);
+      if (playing && !current) {
+        const hostUser = resolveUserFromHeaders(socket.handshake?.headers);
+        const cleanName = String(name || hostUser?.name || 'Anfitrión').trim().slice(0, 20) || 'Anfitrión';
+        if (isNameTaken(room, cleanName)) {
+          if (callback) callback({ error: `El apodo «${cleanName}» ya está en uso en la sala.` });
+          return;
+        }
+        const player = createPlayer(room, {
+          id: generatePlayerId(),
+          userId: hostUser?.id || null,
+          socketId: socket.id,
+          name: cleanName,
+          isHost: true,
+        });
+        socket.data.playerId = player.id;
+      } else if (!playing && current) {
+        room.players.delete(current.id);
+        socket.data.playerId = null;
+      }
+      emitPlayers(room);
+      if (callback) callback({ ok: true });
+    });
+
+    on('host:start_game', ({ pin }, callback) => {
       const room = rooms.get(pin);
       if (!room || room.hostSocketId !== socket.id) {
         if (callback) callback({ error: 'Sala no válida.' });
         return;
       }
-      if (room.players.size === 0) {
+      if (room.phase !== 'lobby') {
+        if (callback) callback({ ok: true });
+        return;
+      }
+      if (!Array.from(room.players.values()).some((p) => p.connected)) {
         if (callback) callback({ error: 'Necesitas al menos 1 jugador para empezar.' });
         return;
       }
@@ -286,15 +536,17 @@ export function setupGameSocket(io) {
       startQuestion(pin, 0);
     });
 
-    socket.on('host:end_question', ({ pin }) => {
+    on('host:end_question', ({ pin }) => {
       const room = rooms.get(pin);
       if (!room || room.hostSocketId !== socket.id) return;
       endCurrentQuestion(pin);
     });
 
-    socket.on('host:next_question', ({ pin }) => {
+    on('host:next_question', ({ pin }) => {
       const room = rooms.get(pin);
       if (!room || room.hostSocketId !== socket.id) return;
+      // Evita que un doble clic salte una pregunta o guarde dos veces la puntuación
+      if (room.phase !== 'reveal') return;
       const nextIdx = room.currentQuestionIndex + 1;
       if (nextIdx < room.quiz.questions.length) {
         startQuestion(pin, nextIdx);
@@ -303,13 +555,46 @@ export function setupGameSocket(io) {
       }
     });
 
-    socket.on('host:kick_player', ({ pin, playerId }) => {
+    // Revancha: misma sala, mismo PIN y mismos jugadores, con marcadores a cero y preguntas barajadas
+    on('host:rematch', ({ pin }, callback) => {
+      const room = rooms.get(pin);
+      if (!room || room.hostSocketId !== socket.id || room.phase !== 'finished') {
+        if (callback) callback({ error: 'Ahora no se puede empezar la revancha.' });
+        return;
+      }
+
+      // Otro orden de preguntas y respuestas, para que no valga con recordar la posición
+      room.quiz = { ...room.quiz, questions: shuffleQuizQuestions(room.quiz.questions) };
+      room.phase = 'lobby';
+      room.currentQuestionIndex = -1;
+      room.currentAnswers = new Map();
+      room.lastResults = null;
+      room.lastFinalData = null;
+      for (const player of Array.from(room.players.values())) {
+        // Quien pulsó «Salir» no vuelve; a quien se le cortó la conexión se le guarda el sitio
+        if (!player.connected && !player.disconnectedAt) {
+          room.players.delete(player.id);
+          continue;
+        }
+        player.score = 0;
+        player.streak = 0;
+        player.bestStreak = 0;
+        player.correctCount = 0;
+        player.lastEarned = 0;
+        if (!player.connected) markDisconnected(room, player);
+      }
+
+      socket.to(pin).emit('game:rematch');
+      if (callback) callback(buildHostState(room));
+    });
+
+    on('host:kick_player', ({ pin, playerId }) => {
       const room = rooms.get(pin);
       if (!room || room.hostSocketId !== socket.id) return;
       if (room.phase !== 'lobby') return;
 
       const player = room.players.get(playerId);
-      if (!player) return;
+      if (!player || player.isHost) return;
 
       const targetSocket = io.sockets.sockets.get(player.socketId);
       if (targetSocket) {
@@ -326,17 +611,15 @@ export function setupGameSocket(io) {
       });
     });
 
-    socket.on('host:close_room', ({ pin }) => {
+    on('host:close_room', ({ pin }) => {
       const room = rooms.get(pin);
       if (!room || room.hostSocketId !== socket.id) return;
-      clearRoomTimer(room);
-      io.to(pin).emit('room:closed', { message: 'El anfitrión ha cerrado la sala.' });
-      rooms.delete(pin);
+      leaveCurrentRoom(socket);
     });
 
     // ---- Jugador ----
 
-    socket.on('player:join', ({ pin, name, playerId: incomingPlayerId }, callback) => {
+    on('player:join', ({ pin, name, playerId: incomingPlayerId }, callback) => {
       const authUser = resolveUserFromHeaders(socket.handshake?.headers);
       if (config.authMode !== 'open' && !authUser) {
         if (callback) callback({ error: 'Debes iniciar sesión o registrarte para jugar.' });
@@ -357,9 +640,31 @@ export function setupGameSocket(io) {
         return;
       }
 
-      // Intentar reconexión si ya existía este playerId en la sala
-      if (incomingPlayerId && room.players.has(incomingPlayerId)) {
-        const existing = room.players.get(incomingPlayerId);
+      if (room.hostSocketId === socket.id) {
+        if (callback) callback({ error: 'Eres el anfitrión de esta sala: activa «Yo también juego».' });
+        return;
+      }
+
+      // Reconexión: por playerId o, si se perdió la sesión del navegador, por cuenta
+      let existing = room.players.get(incomingPlayerId);
+      if (!existing && config.authMode !== 'open') {
+        existing = Array.from(room.players.values()).find(
+          (p) => !p.connected && !p.isHost && p.userId === authUser.id
+        );
+      }
+      if (existing && config.authMode !== 'open' && existing.userId !== authUser.id) {
+        if (callback) callback({ error: 'Ese sitio pertenece a otra cuenta.' });
+        return;
+      }
+      if (existing?.isHost) {
+        if (callback) callback({ error: 'Ese jugador es el anfitrión de la sala.' });
+        return;
+      }
+      if (existing) {
+        if (socket.data.pin !== cleanPin || socket.data.playerId !== existing.id) {
+          leaveCurrentRoom(socket);
+        }
+        detachOldSocket(room, existing.socketId, socket);
         existing.socketId = socket.id;
         existing.connected = true;
         socket.join(cleanPin);
@@ -367,49 +672,23 @@ export function setupGameSocket(io) {
         socket.data.role = 'player';
         socket.data.playerId = existing.id;
 
-        io.to(room.hostSocketId).emit('room:players_updated', {
-          players: sanitizePlayersForLobby(room),
-        });
-
-        const response = {
-          ok: true,
-          reconnected: true,
-          pin: cleanPin,
-          phase: room.phase,
-          player: { id: existing.id, name: existing.name, color: existing.color },
-          quizTitle: room.quiz.title,
-          subjectName: room.quiz.subject?.name || '',
-        };
-
-        if (room.phase === 'countdown') {
-          const question = room.quiz.questions[room.currentQuestionIndex];
-          response.countdown = {
-            questionIndex: room.currentQuestionIndex,
-            totalQuestions: room.quiz.questions.length,
-            text: question.text,
-            endsAt: room.countdownEndsAt,
-            durationMs: COUNTDOWN_MS,
-          };
-        } else if (room.phase === 'question') {
-          response.question = buildQuestionPayload(room);
-          const ans = room.currentAnswers.get(existing.id);
-          if (ans) {
-            response.answered = true;
-            response.selectedIndex = ans.optionIndex;
-          }
-          const connectedPlayers = Array.from(room.players.values()).filter((p) => p.connected).length;
-          io.to(room.hostSocketId).emit('game:answer_progress', {
-            answeredCount: room.currentAnswers.size,
-            totalPlayers: connectedPlayers,
-          });
-        } else if (room.phase === 'reveal') {
-          const rankById = room.lastRankById || new Map(getLeaderboard(room).map((p) => [p.id, p.rank]));
-          response.result = buildPlayerResult(room, existing, rankById);
-        } else if (room.phase === 'finished') {
-          response.finalData = room.lastFinalData;
+        emitPlayers(room);
+        if (room.phase === 'question') {
+          io.to(room.hostSocketId).emit('game:answer_progress', buildAnswerProgress(room));
         }
 
-        if (callback) callback(response);
+        if (callback) {
+          callback({
+            ok: true,
+            reconnected: true,
+            pin: cleanPin,
+            player: { id: existing.id, name: existing.name, color: existing.color },
+            quizTitle: room.quiz.title,
+            subjectName: room.quiz.subject?.name || '',
+            hostConnected: room.hostConnected,
+            ...buildPhaseSnapshot(room, existing),
+          });
+        }
         return;
       }
 
@@ -422,42 +701,30 @@ export function setupGameSocket(io) {
         return;
       }
 
-      const duplicate = Array.from(room.players.values()).some(
-        (p) => p.name.toLowerCase() === cleanName.toLowerCase()
-      );
-      if (duplicate) {
+      if (isNameTaken(room, cleanName)) {
         if (callback) callback({ error: 'Ese apodo ya está en uso en la sala.' });
         return;
       }
 
-      const newPlayerId = incomingPlayerId || generatePlayerId();
-      const player = {
-        id: newPlayerId,
+      leaveCurrentRoom(socket);
+      const player = createPlayer(room, {
+        id: incomingPlayerId || generatePlayerId(),
         userId: authUser?.id || null,
         socketId: socket.id,
         name: cleanName,
-        color: AVATAR_COLORS[room.players.size % AVATAR_COLORS.length],
-        score: 0,
-        streak: 0,
-        correctCount: 0,
-        lastEarned: 0,
-        connected: true,
-      };
-
-      room.players.set(player.id, player);
+      });
       socket.join(cleanPin);
       socket.data.pin = cleanPin;
       socket.data.role = 'player';
       socket.data.playerId = player.id;
 
-      io.to(room.hostSocketId).emit('room:players_updated', {
-        players: sanitizePlayersForLobby(room),
-      });
+      emitPlayers(room);
 
       if (callback) {
         callback({
           ok: true,
           reconnected: false,
+          hostConnected: room.hostConnected,
           phase: 'lobby',
           pin: cleanPin,
           player: { id: player.id, name: player.name, color: player.color },
@@ -467,10 +734,19 @@ export function setupGameSocket(io) {
       }
     });
 
-    socket.on('player:submit_answer', ({ pin, optionIndex }, callback) => {
+    on('player:leave', () => {
+      if (socket.data.role === 'player') leaveCurrentRoom(socket);
+    });
+
+    on('player:submit_answer', ({ pin, optionIndex, questionIndex }, callback) => {
       const room = rooms.get(String(pin || '').trim());
       if (!room || room.phase !== 'question') {
         if (callback) callback({ error: 'No hay una pregunta activa.' });
+        return;
+      }
+      // Una respuesta que llega tarde no debe contar para la pregunta siguiente
+      if (questionIndex !== undefined && questionIndex !== room.currentQuestionIndex) {
+        if (callback) callback({ error: 'Esa pregunta ya ha terminado.' });
         return;
       }
 
@@ -485,8 +761,8 @@ export function setupGameSocket(io) {
         return;
       }
 
-      const idx = Number(optionIndex);
-      if (Number.isNaN(idx) || idx < 0 || idx > 3) {
+      const idx = optionIndex;
+      if (!Number.isInteger(idx) || idx < 0 || idx > 3) {
         if (callback) callback({ error: 'Opción no válida.' });
         return;
       }
@@ -500,6 +776,7 @@ export function setupGameSocket(io) {
       let pointsEarned = 0;
       if (isCorrect) {
         player.streak += 1;
+        player.bestStreak = Math.max(player.bestStreak, player.streak);
         player.correctCount += 1;
         const rawBase = Number(question.points) || 100;
         const normalizedBase = rawBase >= 200 ? Math.min(100, Math.round(rawBase / 10)) : Math.max(10, Math.min(100, rawBase));
@@ -519,18 +796,11 @@ export function setupGameSocket(io) {
         elapsedMs,
       });
 
-      const connectedPlayers = Array.from(room.players.values()).filter((p) => p.connected).length;
-
-      io.to(room.hostSocketId).emit('game:answer_progress', {
-        answeredCount: room.currentAnswers.size,
-        totalPlayers: connectedPlayers,
-      });
+      io.to(room.hostSocketId).emit('game:answer_progress', buildAnswerProgress(room));
 
       if (callback) callback({ ok: true, optionIndex: idx });
 
-      if (connectedPlayers > 0 && room.currentAnswers.size >= connectedPlayers) {
-        endCurrentQuestion(room.pin);
-      }
+      endQuestionIfEveryoneAnswered(room);
     });
 
     // ---- Desconexión ----
@@ -541,27 +811,23 @@ export function setupGameSocket(io) {
       const room = rooms.get(pin);
       if (!room) return;
 
-      if (role === 'host' && room.hostSocketId === socket.id) {
-        clearRoomTimer(room);
-        io.to(pin).emit('room:closed', { message: 'El anfitrión se ha desconectado.' });
-        rooms.delete(pin);
-        return;
+      if (role === 'host') {
+        if (room.hostSocketId !== socket.id) return;
+        // La partida sigue viva un tiempo para que el anfitrión pueda volver
+        room.hostConnected = false;
+        clearTimeout(room.hostGraceTimer);
+        room.hostGraceTimer = setTimeout(() => {
+          if (rooms.get(pin) === room && !room.hostConnected) {
+            closeRoom(room, 'El anfitrión se ha desconectado.');
+          }
+        }, config.reconnectGraceMs);
+        room.hostGraceTimer.unref();
+        io.to(pin).emit('room:host_status', { connected: false });
       }
 
-      if (role === 'player' && playerId && room.players.has(playerId)) {
-        const player = room.players.get(playerId);
-        // Si ya se reconectó con otro socket, ignorar la desconexión del socket antiguo
-        if (player.socketId !== socket.id) return;
-
-        if (room.phase === 'lobby') {
-          room.players.delete(playerId);
-          io.to(room.hostSocketId).emit('room:players_updated', {
-            players: sanitizePlayersForLobby(room),
-          });
-        } else {
-          player.connected = false;
-        }
-      }
+      const player = room.players.get(playerId);
+      // Si ya se reconectó con otro socket, ignorar la desconexión del socket antiguo
+      if (player && player.socketId === socket.id) markDisconnected(room, player);
     });
   });
 }
