@@ -11,11 +11,14 @@ import {
   KeyRound,
   Shuffle,
   User,
+  Users,
+  Globe,
 } from 'lucide-react';
 import { api } from '../api.js';
 import SubjectSidebar from './manager/SubjectSidebar.jsx';
 import MixQuizModal from './manager/MixQuizModal.jsx';
 import ApiTokenPanel from './manager/ApiTokenPanel.jsx';
+import FriendPublicQuizzes from './FriendPublicQuizzes.jsx';
 
 export default function SubjectManager({
   user,
@@ -35,6 +38,7 @@ export default function SubjectManager({
   const [importing, setImporting] = useState(false);
   const [showApiPanel, setShowApiPanel] = useState(false);
   const [showMixModal, setShowMixModal] = useState(false);
+  const [viewMode, setViewMode] = useState('my-quizzes'); // 'my-quizzes' | 'friend-public'
 
   const loadData = async () => {
     setLoading(true);
@@ -192,13 +196,37 @@ export default function SubjectManager({
         }}
       >
         <div>
-          <h1 style={{ fontSize: 28, letterSpacing: '-0.02em' }}>Asignaturas y Tests</h1>
+          <h1 style={{ fontSize: 28, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 8 }}>
+            {viewMode === 'my-quizzes' ? (
+              <><HelpCircle size={28} color="#2F5BFF" /> Asignaturas y Tests</>
+            ) : (
+              <><Users size={28} color="#10b981" /> Tests de Amigos</>
+            )}
+          </h1>
           <p style={{ color: '#64748b', margin: '4px 0 0', fontSize: 14 }}>
-            Organiza tus cuestionarios y lanza una partida en vivo cuando quieras.
+            {viewMode === 'my-quizzes'
+              ? 'Organiza tus cuestionarios y lanza una partida en vivo cuando quieras.'
+              : 'Copia tests que tus amigos han compartido para tus mismas asignaturas.'}
           </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <div className="auth-tabs" style={{ margin: 0 }}>
+            <button
+              type="button"
+              className={`auth-tab ${viewMode === 'my-quizzes' ? 'active' : ''}`}
+              onClick={() => setViewMode('my-quizzes')}
+            >
+              <HelpCircle size={14} /> Mis Tests
+            </button>
+            <button
+              type="button"
+              className={`auth-tab ${viewMode === 'friend-public' ? 'active' : ''}`}
+              onClick={() => setViewMode('friend-public')}
+            >
+              <Users size={14} /> De Amigos
+            </button>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -206,55 +234,59 @@ export default function SubjectManager({
             style={{ display: 'none' }}
             onChange={handleFileChange}
           />
-          {user?.apiToken && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setShowApiPanel((v) => !v)}
-              title="Ver API Token para subir JSON automáticamente"
-            >
-              <KeyRound size={16} /> API Token
-            </button>
+          {viewMode === 'my-quizzes' && (
+            <>
+              {user?.apiToken && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowApiPanel((v) => !v)}
+                  title="Ver API Token para subir JSON automáticamente"
+                >
+                  <KeyRound size={16} /> API Token
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleDownloadTemplate}
+                title="Descargar plantilla JSON de ejemplo"
+              >
+                <Download size={16} /> Plantilla JSON
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setError('');
+                  setShowMixModal(true);
+                }}
+                disabled={quizzes.length === 0}
+                title="Mezclar preguntas aleatorias de una asignatura o EAC"
+              >
+                <Shuffle size={16} /> Mezclar
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setError('');
+                  setNotice('');
+                  fileInputRef.current?.click();
+                }}
+                disabled={importing}
+              >
+                <Upload size={16} /> {importing ? 'Importando...' : 'Importar JSON'}
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => onCreateQuiz(selectedSubjectId === 'all' ? subjects[0]?.id : selectedSubjectId)}
+                disabled={subjects.length === 0}
+              >
+                <Plus size={18} /> Nuevo test
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleDownloadTemplate}
-            title="Descargar plantilla JSON de ejemplo"
-          >
-            <Download size={16} /> Plantilla JSON
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              setError('');
-              setShowMixModal(true);
-            }}
-            disabled={quizzes.length === 0}
-            title="Mezclar preguntas aleatorias de una asignatura o EAC"
-          >
-            <Shuffle size={16} /> Mezclar
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              setError('');
-              setNotice('');
-              fileInputRef.current?.click();
-            }}
-            disabled={importing}
-          >
-            <Upload size={16} /> {importing ? 'Importando...' : 'Importar JSON'}
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={() => onCreateQuiz(selectedSubjectId === 'all' ? subjects[0]?.id : selectedSubjectId)}
-            disabled={subjects.length === 0}
-          >
-            <Plus size={18} /> Nuevo test
-          </button>
         </div>
       </div>
 
@@ -311,18 +343,21 @@ export default function SubjectManager({
         </div>
       )}
 
-      <div className="dashboard-grid">
-        <SubjectSidebar
-          subjects={subjects}
-          totalQuizCount={quizzes.length}
-          selectedSubjectId={selectedSubjectId}
-          onSelectSubject={setSelectedSubjectId}
-          onCreateSubject={handleCreateSubject}
-          onDeleteSubject={handleDeleteSubject}
-          onReorderSubjects={handleReorderSubjects}
-        />
+      {viewMode === 'friend-public' ? (
+        <FriendPublicQuizzes onQuizCopied={loadData} />
+      ) : (
+        <div className="dashboard-grid">
+          <SubjectSidebar
+            subjects={subjects}
+            totalQuizCount={quizzes.length}
+            selectedSubjectId={selectedSubjectId}
+            onSelectSubject={setSelectedSubjectId}
+            onCreateSubject={handleCreateSubject}
+            onDeleteSubject={handleDeleteSubject}
+            onReorderSubjects={handleReorderSubjects}
+          />
 
-        <section>
+          <section>
           {selectedSubject && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
               <span
@@ -382,6 +417,11 @@ export default function SubjectManager({
                         <span className="badge" style={{ background: `${subjColor}1a`, color: subjColor }}>
                           {quiz.subject?.name || 'Sin asignatura'}
                         </span>
+                        {quiz.isPublic && (
+                          <span className="badge" style={{ background: '#dbeafe', color: '#0284c7', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <Globe size={12} /> Público
+                          </span>
+                        )}
                         {categories.map((cat) => (
                           <span key={cat} className="badge" style={{ background: '#f1f5f9', color: '#334155' }}>
                             {cat}
@@ -438,7 +478,8 @@ export default function SubjectManager({
             </div>
           )}
         </section>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

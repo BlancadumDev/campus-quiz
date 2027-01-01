@@ -76,6 +76,15 @@ quizRouter.get('/', (req, res) => {
   res.json(quizRepository.listQuizzes(subjectId, getOwnerId(req)));
 });
 
+quizRouter.get('/public/friends', (req, res) => {
+  const userId = getOwnerId(req);
+  if (!userId) {
+    return res.status(401).json({ error: 'Debes estar autenticado.' });
+  }
+  const subjectId = req.query.subjectId ? String(req.query.subjectId) : null;
+  res.json(quizRepository.listFriendPublicQuizzes(userId, subjectId));
+});
+
 quizRouter.post('/import', (req, res) => {
   const ownerId = getOwnerId(req);
   const body = req.body;
@@ -231,7 +240,7 @@ quizRouter.get('/:id', (req, res) => {
 
 quizRouter.post('/', (req, res) => {
   const ownerId = getOwnerId(req);
-  const { subjectId, title, description, questions } = req.body || {};
+  const { subjectId, title, description, questions, isPublic, sharedSubjectIds } = req.body || {};
   if (!title || !String(title).trim()) {
     return res.status(400).json({ error: 'El título del test es obligatorio.' });
   }
@@ -242,13 +251,21 @@ quizRouter.post('/', (req, res) => {
   if (questionsError) {
     return res.status(400).json({ error: questionsError });
   }
-  const created = quizRepository.createQuiz({ subjectId, title, description, questions, ownerId });
+  const created = quizRepository.createQuiz({
+    subjectId,
+    title,
+    description,
+    questions,
+    ownerId,
+    isPublic: isPublic !== false, // true por defecto
+    sharedSubjectIds: Array.isArray(sharedSubjectIds) && sharedSubjectIds.length > 0 ? sharedSubjectIds : [subjectId], // compartir con su asignatura por defecto
+  });
   res.status(201).json(created);
 });
 
 quizRouter.put('/:id', (req, res) => {
   const ownerId = getOwnerId(req);
-  const { title, subjectId, questions } = req.body || {};
+  const { title, subjectId, questions, isPublic, sharedSubjectIds } = req.body || {};
   if (title !== undefined && !String(title).trim()) {
     return res.status(400).json({ error: 'El título del test es obligatorio.' });
   }
@@ -259,7 +276,10 @@ quizRouter.put('/:id', (req, res) => {
   if (questionsError) {
     return res.status(400).json({ error: questionsError });
   }
-  const updated = quizRepository.updateQuiz(req.params.id, req.body || {}, ownerId);
+  const patch = { ...req.body };
+  if (isPublic !== undefined) patch.isPublic = Boolean(isPublic);
+  if (sharedSubjectIds !== undefined) patch.sharedSubjectIds = Array.isArray(sharedSubjectIds) ? sharedSubjectIds : [];
+  const updated = quizRepository.updateQuiz(req.params.id, patch, ownerId);
   if (!updated) {
     return res.status(404).json({ error: 'Test no encontrado.' });
   }

@@ -24,6 +24,8 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
   const [questions, setQuestions] = useState(
     quiz?.questions?.length ? quiz.questions.map((q) => ({ ...q, options: [...q.options] })) : [emptyQuestion()]
   );
+  const [isPublic, setIsPublic] = useState(quiz?.isPublic !== false ? true : false);
+  const [sharedSubjectIds, setSharedSubjectIds] = useState(quiz?.sharedSubjectIds && quiz.sharedSubjectIds.length > 0 ? quiz.sharedSubjectIds : []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -35,6 +37,12 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
       }
     });
   }, []);
+
+  useEffect(() => {
+    if (!quiz && subjectId && isPublic && sharedSubjectIds.length === 0) {
+      setSharedSubjectIds([subjectId]);
+    }
+  }, [subjectId, quiz]);
 
   const updateQuestion = (idx, patch) => {
     setQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, ...patch } : q)));
@@ -86,7 +94,14 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
 
     setSaving(true);
     try {
-      const payload = { subjectId, title, description, questions };
+      const payload = {
+        subjectId,
+        title,
+        description,
+        questions,
+        isPublic,
+        sharedSubjectIds: isPublic ? sharedSubjectIds : [],
+      };
       if (quiz?.id) {
         await api.updateQuiz(quiz.id, payload);
       } else {
@@ -163,6 +178,64 @@ export default function QuizEditor({ quiz, defaultSubjectId, onCancel, onSaved }
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 8, borderTop: '1px solid #e2e8f0' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', flex: 1 }}>
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              style={{ cursor: 'pointer', width: 18, height: 18 }}
+            />
+            <span style={{ fontSize: 14, fontWeight: 500 }}>Hacer público (compartir con amigos)</span>
+          </label>
+        </div>
+
+        {isPublic && (
+          <div className="field">
+            <label>Asignaturas para compartir</label>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 12px 0' }}>
+              Selecciona las asignaturas de tus amigos podrán ver este test. Solo aparecerá a quienes compartan estas asignaturas.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
+              {subjects.map((subject) => (
+                <label
+                  key={subject.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: 12,
+                    borderRadius: 8,
+                    border: `1.5px solid ${sharedSubjectIds.includes(subject.id) ? subject.color : '#e2e8f0'}`,
+                    background: sharedSubjectIds.includes(subject.id) ? `${subject.color}12` : '#fff',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={sharedSubjectIds.includes(subject.id)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSharedSubjectIds((prev) => [...prev, subject.id]);
+                      } else {
+                        setSharedSubjectIds((prev) => prev.filter((id) => id !== subject.id));
+                      }
+                    }}
+                    style={{ cursor: 'pointer', width: 18, height: 18 }}
+                  />
+                  <span style={{ fontSize: 14, fontWeight: 500 }}>{subject.name}</span>
+                </label>
+              ))}
+            </div>
+            {subjects.length === 0 && (
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
+                Crea al menos una asignatura para poder compartir tests.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

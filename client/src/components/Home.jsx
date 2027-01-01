@@ -20,7 +20,7 @@ export default function Home({ initialPin = '', isAuthenticated = false, onJoin,
         if (err?.name === 'AbortError') return;
       }
     }
-    navigator.clipboard?.writeText(url).then(() => {
+    await navigator.clipboard?.writeText(url).then(() => {
       setShared(true);
       setTimeout(() => setShared(false), 1800);
     });

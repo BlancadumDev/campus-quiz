@@ -414,7 +414,7 @@ export class QuizRepository {
     });
   }
 
-  createQuiz({ subjectId, title, description = '', questions = [], ownerId = null }) {
+  createQuiz({ subjectId, title, description = '', questions = [], ownerId = null, isPublic = false, sharedSubjectIds = [] }) {
     const now = new Date().toISOString();
     const quiz = {
       id: crypto.randomUUID(),
@@ -423,6 +423,8 @@ export class QuizRepository {
       title: String(title || '').trim(),
       description: String(description || '').trim(),
       questions: this._sanitizeQuestions(questions),
+      isPublic: Boolean(isPublic),
+      sharedSubjectIds: Array.isArray(sharedSubjectIds) ? sharedSubjectIds : [],
       createdAt: now,
       updatedAt: now,
     };
@@ -444,6 +446,8 @@ export class QuizRepository {
       description: patch.description !== undefined ? String(patch.description).trim() : current.description,
       questions:
         patch.questions !== undefined ? this._sanitizeQuestions(patch.questions) : current.questions,
+      isPublic: patch.isPublic !== undefined ? Boolean(patch.isPublic) : (current.isPublic ?? false),
+      sharedSubjectIds: patch.sharedSubjectIds !== undefined ? Array.isArray(patch.sharedSubjectIds) ? patch.sharedSubjectIds : [] : (current.sharedSubjectIds ?? []),
       updatedAt: new Date().toISOString(),
     };
     this.data.quizzes[idx] = updated;
@@ -459,6 +463,27 @@ export class QuizRepository {
     this.data.quizzes.splice(idx, 1);
     this._persist();
     return true;
+  }
+
+  listFriendPublicQuizzes(userId, filterSubjectId = null) {
+    const { friends } = this.listFriendsAndRequests(userId);
+    const friendIds = friends.map((f) => f.id);
+
+    let publicQuizzes = this.data.quizzes.filter(
+      (q) => q.isPublic && q.ownerId && friendIds.includes(q.ownerId)
+    );
+
+    if (filterSubjectId) {
+      publicQuizzes = publicQuizzes.filter((q) =>
+        Array.isArray(q.sharedSubjectIds) && q.sharedSubjectIds.includes(filterSubjectId)
+      );
+    }
+
+    return publicQuizzes.map((q) => ({
+      ...q,
+      subject: this.getSubject(q.subjectId),
+      owner: this.sanitizePublicUser(this.getUserById(q.ownerId)),
+    }));
   }
 
   // ---- Amigos ----
