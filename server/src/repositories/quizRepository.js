@@ -70,6 +70,21 @@ export class QuizRepository {
         this.data.meta.scoreScaleVersion = SCORE_SCALE_VERSION;
         this._persist();
       }
+
+      // Make all existing quizzes public and share with their subject
+      let madeChanges = false;
+      for (const q of this.data.quizzes) {
+        if (q.isPublic !== true || !Array.isArray(q.sharedSubjectIds) || q.sharedSubjectIds.length === 0) {
+          q.isPublic = true;
+          if (q.subjectId && (!Array.isArray(q.sharedSubjectIds) || q.sharedSubjectIds.length === 0)) {
+            q.sharedSubjectIds = [q.subjectId];
+          }
+          madeChanges = true;
+        }
+      }
+      if (madeChanges) {
+        this._persist();
+      }
     } catch (err) {
       // Nunca sobrescribir datos ilegibles sin guardar antes una copia para poder recuperarlos
       const backup = `${this.filePath}.danado-${Date.now()}`;
