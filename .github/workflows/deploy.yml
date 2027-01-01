@@ -1,0 +1,32 @@
+name: Deploy to Oracle Cloud
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Pull latest code
+        run: git pull origin main
+
+      - name: Rebuild and restart Docker
+        run: |
+          cd campus-quiz
+          docker compose down
+          docker compose up -d --build
+        shell: bash
+
+      - name: Verify deployment
+        run: |
+          echo "Waiting for containers to start..."
+          sleep 5
+          docker compose ps
+          docker compose logs --tail=20
+        shell: bash
