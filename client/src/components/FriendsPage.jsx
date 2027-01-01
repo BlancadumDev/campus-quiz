@@ -19,7 +19,7 @@ function getInitials(name = '?') {
     .join('') || '?';
 }
 
-export default function FriendsPage({ user }) {
+export default function FriendsPage({ user, onViewFriendTests }) {
   const [data, setData] = useState({ friends: [], incoming: [], outgoing: [], inviteCode: '', me: null });
   const [email, setEmail] = useState('');
   const [guestName, setGuestName] = useState('');
@@ -509,7 +509,27 @@ export default function FriendsPage({ user }) {
                     </span>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span>{p.name}</span>
+                        {!p.isMe && onViewFriendTests ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{
+                              padding: 0,
+                              height: 'auto',
+                              fontSize: 14,
+                              fontWeight: 700,
+                              color: 'inherit',
+                              textDecoration: 'underline',
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => onViewFriendTests(p)}
+                            title={`Ver tests de ${p.name}`}
+                          >
+                            {p.name}
+                          </button>
+                        ) : (
+                          <span>{p.name}</span>
+                        )}
                         {p.isMe && (
                           <span className="badge" style={{ fontSize: 10, padding: '1px 6px', background: '#dbeafe', color: '#1d4ed8' }}>
                             Tú

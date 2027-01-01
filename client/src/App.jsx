@@ -417,7 +417,12 @@ export default function App() {
           />
         )}
 
-        {view === 'friends' && !needsAuth && <FriendsPage user={user} />}
+        {view === 'friends' && !needsAuth && (
+          <FriendsPage
+            user={user}
+            onViewFriendTests={() => navigate('/tests')}
+          />
+        )}
 
         {view === 'dashboard' && !needsAuth && (
           <DashboardPage
