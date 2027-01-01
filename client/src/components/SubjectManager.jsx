@@ -482,8 +482,8 @@ export default function SubjectManager({
                       </button>
                     </div>
                     <button
-                      className="btn btn-ghost btn-sm"
-                      style={{ width: '100%' }}
+                      className="btn btn-secondary btn-sm"
+                      style={{ width: '100%', marginTop: 4 }}
                       onClick={() => {
                         const link = `${window.location.origin}/tests?import=${encodeURIComponent(quiz.id)}`;
                         navigator.clipboard.writeText(link).then(() => {
