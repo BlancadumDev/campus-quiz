@@ -54,4 +54,11 @@ export const api = {
   respondFriendRequest: (id, action) =>
     request(`/friends/requests/${id}/respond`, { method: 'POST', body: JSON.stringify({ action }) }),
   removeFriend: (friendId) => request(`/friends/${friendId}`, { method: 'DELETE' }),
+  createWaitingRoom: (quizId) =>
+    request('/waiting-rooms', { method: 'POST', body: JSON.stringify({ quizId }) }),
+  getWaitingRoom: (code) => request(`/waiting-rooms/${code}`),
+  joinWaitingRoom: (code) => request(`/waiting-rooms/${code}/join`, { method: 'POST' }),
+  markReady: (code) => request(`/waiting-rooms/${code}/ready`, { method: 'POST' }),
+  markNotReady: (code) => request(`/waiting-rooms/${code}/not-ready`, { method: 'POST' }),
+  getWaitingRoomStatus: (code) => request(`/waiting-rooms/${code}/status`),
 };

@@ -4,6 +4,7 @@ import { authRouter } from './authRoutes.js';
 import { subjectRouter } from './subjectRoutes.js';
 import { quizRouter } from './quizRoutes.js';
 import { friendRouter } from './friendRoutes.js';
+import { waitingRoomRouter } from './waitingRoomRoutes.js';
 
 export const apiRouter = express.Router();
 
@@ -26,3 +27,4 @@ apiRouter.use('/auth', authRouter);
 apiRouter.use('/subjects', subjectRouter);
 apiRouter.use('/quizzes', quizRouter);
 apiRouter.use('/friends', friendRouter);
+apiRouter.use('/waiting-rooms', waitingRoomRouter);

@@ -11,6 +11,7 @@ import ReadmeGuide from './components/ReadmeGuide.jsx';
 import FriendsPage from './components/FriendsPage.jsx';
 import DashboardPage from './components/DashboardPage.jsx';
 import LegalPage from './components/LegalPage.jsx';
+import JoinWaitingRoom from './components/JoinWaitingRoom.jsx';
 import { api } from './api.js';
 
 function parseRoute(pathname, search) {
@@ -37,6 +38,9 @@ function parseRoute(pathname, search) {
   const soloMatch = path.match(/^\/practicar\/([^/]+)$/);
   if (soloMatch) return { view: 'solo', quizId: decodeURIComponent(soloMatch[1]), pin };
 
+  const joinMatch = path.match(/^\/join\/([^/]+)$/);
+  if (joinMatch) return { view: 'joinWaiting', code: decodeURIComponent(joinMatch[1]), pin };
+
   return { view: 'home', pin };
 }
 
@@ -53,6 +57,7 @@ export default function App() {
   );
   const [soloQuiz, setSoloQuiz] = useState(null);
   const [pendingRedirect, setPendingRedirect] = useState(null);
+  const [waitingRoomCode, setWaitingRoomCode] = useState(initialRoute.code || null);
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('local');
@@ -112,6 +117,7 @@ export default function App() {
     if (next.pin) setInitialPin(next.pin);
     if (next.view === 'host') setHostingQuizId(next.quizId || null);
     if (next.view === 'editor' || next.view === 'solo') setPendingQuizId(next.quizId || null);
+    if (next.view === 'joinWaiting') setWaitingRoomCode(next.code || null);
   }, []);
 
   // Soporte para botones Atrás / Adelante del navegador
@@ -122,6 +128,7 @@ export default function App() {
       setInitialPin(next.pin);
       if (next.view === 'host') setHostingQuizId(next.quizId || null);
       if (next.view === 'editor' || next.view === 'solo') setPendingQuizId(next.quizId || null);
+      if (next.view === 'joinWaiting') setWaitingRoomCode(next.code || null);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -252,6 +259,15 @@ export default function App() {
         initialPin={initialPin}
         defaultName={user?.name || ''}
         onExit={() => navigate('/')}
+      />
+    );
+  }
+
+  if (view === 'joinWaiting' && waitingRoomCode && !needsAuth) {
+    return (
+      <JoinWaitingRoom
+        code={waitingRoomCode}
+        onCancel={() => navigate('/')}
       />
     );
   }

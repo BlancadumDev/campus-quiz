@@ -19,6 +19,7 @@ import SubjectSidebar from './manager/SubjectSidebar.jsx';
 import MixQuizModal from './manager/MixQuizModal.jsx';
 import ApiTokenPanel from './manager/ApiTokenPanel.jsx';
 import FriendPublicQuizzes from './FriendPublicQuizzes.jsx';
+import HostQuizModal from './HostQuizModal.jsx';
 
 export default function SubjectManager({
   user,
@@ -39,6 +40,8 @@ export default function SubjectManager({
   const [showApiPanel, setShowApiPanel] = useState(false);
   const [showMixModal, setShowMixModal] = useState(false);
   const [viewMode, setViewMode] = useState('my-quizzes'); // 'my-quizzes' | 'friend-public'
+  const [showHostModal, setShowHostModal] = useState(false);
+  const [pendingHostQuiz, setPendingHostQuiz] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -467,7 +470,10 @@ export default function SubjectManager({
                       <button
                         className="btn btn-primary btn-sm"
                         style={{ width: '100%' }}
-                        onClick={() => onHostQuiz(quiz.id)}
+                        onClick={() => {
+                          setPendingHostQuiz(quiz);
+                          setShowHostModal(true);
+                        }}
                       >
                         <Play size={15} /> En equipo
                       </button>
@@ -479,6 +485,27 @@ export default function SubjectManager({
           )}
         </section>
         </div>
+      )}
+
+      {showHostModal && pendingHostQuiz && (
+        <HostQuizModal
+          quiz={pendingHostQuiz}
+          onCancel={() => {
+            setShowHostModal(false);
+            setPendingHostQuiz(null);
+          }}
+          onHostLive={(quizId) => {
+            setShowHostModal(false);
+            setPendingHostQuiz(null);
+            onHostQuiz(quizId);
+          }}
+          onCreateWaitingRoom={(result) => {
+            setShowHostModal(false);
+            setPendingHostQuiz(null);
+            // Navigate to waiting room
+            window.location.href = `/join/${result.code}`;
+          }}
+        />
       )}
     </div>
   );
