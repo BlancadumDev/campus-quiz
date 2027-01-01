@@ -480,29 +480,29 @@ export default function SubjectManager({
                       >
                         <Play size={15} /> En equipo
                       </button>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        style={{ width: '100%' }}
+                        onClick={() => {
+                          const link = `${window.location.origin}/tests?import=${encodeURIComponent(quiz.id)}`;
+                          navigator.clipboard.writeText(link).then(() => {
+                            setCopiedQuizId(quiz.id);
+                            setTimeout(() => setCopiedQuizId(null), 2000);
+                          });
+                        }}
+                        title="Copiar enlace para compartir"
+                      >
+                        {copiedQuizId === quiz.id ? (
+                          <>
+                            <Check size={15} /> Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Share2 size={15} /> Compartir
+                          </>
+                        )}
+                      </button>
                     </div>
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      style={{ width: '100%', marginTop: 4 }}
-                      onClick={() => {
-                        const link = `${window.location.origin}/tests?import=${encodeURIComponent(quiz.id)}`;
-                        navigator.clipboard.writeText(link).then(() => {
-                          setCopiedQuizId(quiz.id);
-                          setTimeout(() => setCopiedQuizId(null), 2000);
-                        });
-                      }}
-                      title="Copiar enlace para compartir"
-                    >
-                      {copiedQuizId === quiz.id ? (
-                        <>
-                          <Check size={15} /> Copiado
-                        </>
-                      ) : (
-                        <>
-                          <Share2 size={15} /> Compartir
-                        </>
-                      )}
-                    </button>
                   </article>
                 );
               })}
