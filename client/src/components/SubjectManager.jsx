@@ -13,6 +13,8 @@ import {
   User,
   Users,
   Globe,
+  Share2,
+  Check,
 } from 'lucide-react';
 import { api } from '../api.js';
 import SubjectSidebar from './manager/SubjectSidebar.jsx';
@@ -42,6 +44,7 @@ export default function SubjectManager({
   const [viewMode, setViewMode] = useState('my-quizzes'); // 'my-quizzes' | 'friend-public'
   const [showHostModal, setShowHostModal] = useState(false);
   const [pendingHostQuiz, setPendingHostQuiz] = useState(null);
+  const [copiedQuizId, setCopiedQuizId] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -459,7 +462,7 @@ export default function SubjectManager({
                       </span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                       <button
                         className="btn btn-secondary btn-sm"
                         style={{ width: '100%' }}
@@ -476,6 +479,28 @@ export default function SubjectManager({
                         }}
                       >
                         <Play size={15} /> En equipo
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ width: '100%' }}
+                        onClick={() => {
+                          const link = `${window.location.origin}/tests?import=${encodeURIComponent(quiz.id)}`;
+                          navigator.clipboard.writeText(link).then(() => {
+                            setCopiedQuizId(quiz.id);
+                            setTimeout(() => setCopiedQuizId(null), 2000);
+                          });
+                        }}
+                        title="Copiar enlace para compartir"
+                      >
+                        {copiedQuizId === quiz.id ? (
+                          <>
+                            <Check size={15} /> Copiado
+                          </>
+                        ) : (
+                          <>
+                            <Share2 size={15} /> Compartir
+                          </>
+                        )}
                       </button>
                     </div>
                   </article>
